@@ -8,7 +8,8 @@ defmodule Pipehat.MixProject do
       elixir: "~> 1.20",
       start_permanent: Mix.env() == :prod,
       test_paths: ["test/automated"],
-      escript: [main_module: Pipehat.CLI],
+      # No application starts with the program, because back_breeze logs to the output when it starts
+      escript: [main_module: Pipehat.CLI, app: nil],
       deps: deps(),
       aliases: aliases(),
       dialyzer: [

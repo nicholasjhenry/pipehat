@@ -18,10 +18,17 @@ defmodule Pipehat.CLI.Environment do
   @spec system() :: t()
   def system do
     %__MODULE__{
-      terminal?: Keyword.get(:io.getopts(), :stdout, false) == true,
+      terminal?: terminal?(),
       read_file: &File.read/1,
       read_standard_input: &read_standard_input/0
     }
+  end
+
+  defp terminal? do
+    case :io.getopts() do
+      options when is_list(options) -> Keyword.get(options, :stdout, false) == true
+      {:error, _closed} -> false
+    end
   end
 
   defp read_standard_input do

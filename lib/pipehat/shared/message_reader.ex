@@ -4,29 +4,41 @@ defmodule Pipehat.Shared.MessageReader do
 
   A text can hold several messages, each starting with an MSH segment. Its
   segments can end with a carriage return, a line feed, or both. The framing
-  characters of MLLP are dropped.
+  characters of MLLP are dropped, and so are the segments of a batch, which wrap
+  messages and belong to none.
   """
 
   @byte_order_mark <<0xEF, 0xBB, 0xBF>>
+  @batch_segment_ids ["FHS", "BHS", "BTS", "FTS"]
 
   @doc "Reads the messages of a text, in their order. A text with no message is an error."
-  @spec read(binary()) :: {:ok, [HL7.t(), ...]} | {:error, :not_hl7}
+  @spec read(binary()) ::
+          {:ok, [HL7.t(), ...]}
+          | {:error, :not_hl7 | {:invalid_message, number :: pos_integer()}}
   def read(text) do
     text
+    |> String.replace_prefix(@byte_order_mark, "")
     |> to_utf8()
-    |> String.replace([@byte_order_mark, "\v", <<0x1C>>], "")
-    |> String.replace(~r/[\r\n]+/, "\r")
-    |> String.trim_leading()
-    |> String.split(~r/(?<=\r)(?=MSH)/)
+    |> String.replace(["\v", <<0x1C>>], "")
+    |> String.split(["\r", "\n"], trim: true)
+    |> Enum.reject(&String.starts_with?(&1, @batch_segment_ids))
+    |> Enum.drop_while(&(not String.starts_with?(&1, "MSH")))
+    |> Enum.chunk_while([], &chunk_message/2, &{:cont, Enum.reverse(&1), []})
     |> parse_each([])
   end
 
+  defp chunk_message("MSH" <> _rest = line, []), do: {:cont, [line]}
+  defp chunk_message("MSH" <> _rest = line, lines), do: {:cont, Enum.reverse(lines), [line]}
+  defp chunk_message(line, lines), do: {:cont, [line | lines]}
+
+  defp parse_each([[]], []), do: {:error, :not_hl7}
+
   defp parse_each([], messages), do: {:ok, Enum.reverse(messages)}
 
-  defp parse_each([text | texts], messages) do
-    case HL7.new(text) do
-      {:ok, message} -> parse_each(texts, [message | messages])
-      {:error, _invalid_message} -> {:error, :not_hl7}
+  defp parse_each([lines | rest], messages) do
+    case HL7.new(Enum.map_join(lines, &(&1 <> "\r"))) do
+      {:ok, message} -> parse_each(rest, [message | messages])
+      {:error, _reason} -> {:error, {:invalid_message, length(messages) + 1}}
     end
   end
 

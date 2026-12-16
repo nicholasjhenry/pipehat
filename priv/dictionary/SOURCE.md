@@ -19,3 +19,5 @@ A field and a component are each a list of six values, in order of position: nam
 - `opt` 2 in the source means required. The other values, optional, conditional, and withdrawn, become not required.
 - Runs of spaces in a name become one space.
 - The segment structure of each message is left out, because pipehat does not check it.
+- In version 2.6, the name of the first field of IVT, PCE, PYE, REL, and VND held a dash with a damaged encoding. It is now a hyphen.
+- In version 2.6, the source also lists the data type ED, "Encapsulated Data", as a segment. That segment is removed.

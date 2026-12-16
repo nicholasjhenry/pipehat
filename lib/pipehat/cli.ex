@@ -19,7 +19,7 @@ defmodule Pipehat.CLI do
     pipehat FILE
     pipehat get PATH FILE
     pipehat diff FILE FILE [--ignore PATH]...
-    pipehat explain PATH [FILE] [--hl7-version VERSION]
+    pipehat explain PATH [FILE | --hl7-version VERSION]
 
   A path is written as PID-3[2].1, and FILE can be - for the standard input.
   """
@@ -27,20 +27,35 @@ defmodule Pipehat.CLI do
   @doc "The entry point of the executable."
   @spec main([String.t()]) :: no_return()
   def main(arguments) do
+    # Bytes then pass unchanged through each device, whatever their encoding is
+    :io.setopts(:standard_io, encoding: :latin1)
+    :io.setopts(:standard_error, encoding: :latin1)
+
     result = run(arguments, Environment.system())
 
-    IO.binwrite(:stdio, result.output)
-    IO.binwrite(:stderr, result.error)
+    write(:stdio, result.output)
+    write(:stderr, result.error)
     System.halt(result.status)
+  end
+
+  # The reader of a pipe can close it before the output ends, as `head` does
+  defp write(device, text) do
+    IO.binwrite(device, text)
+  rescue
+    ErlangError -> :ok
   end
 
   @doc "Runs a command in an environment, and gives back its result."
   @spec run([String.t()], Environment.t()) :: Result.t()
-  def run([help], _environment) when help in ["--help", "-h", "help"] do
-    %Result{output: @usage}
+  def run(arguments, environment) do
+    if arguments == ["help"] or "--help" in arguments or "-h" in arguments do
+      %Result{output: @usage}
+    else
+      run_command(arguments, environment)
+    end
   end
 
-  def run(["explain" | arguments], environment) do
+  defp run_command(["explain" | arguments], environment) do
     with {:ok, options, positional} <- parse(arguments, hl7_version: :string),
          {:ok, path_text, file} <- path_and_optional_file(positional),
          {:ok, path} <- parse_path(path_text),
@@ -52,7 +67,7 @@ defmodule Pipehat.CLI do
     end
   end
 
-  def run(["get" | arguments], environment) do
+  defp run_command(["get" | arguments], environment) do
     with {:ok, _options, positional} <- parse(arguments, []),
          {:ok, path_text, file} <- path_and_file(positional),
          {:ok, path} <- parse_path(path_text),
@@ -65,7 +80,7 @@ defmodule Pipehat.CLI do
     end
   end
 
-  def run(["diff" | arguments], environment) do
+  defp run_command(["diff" | arguments], environment) do
     with {:ok, options, positional} <- parse(arguments, ignore: :keep),
          {:ok, left_file, right_file} <- two_files(positional),
          {:ok, ignored_fields} <- IgnoredFields.parse(Keyword.get_values(options, :ignore)),
@@ -82,7 +97,7 @@ defmodule Pipehat.CLI do
     end
   end
 
-  def run(arguments, environment) do
+  defp run_command(arguments, environment) do
     with {:ok, _options, positional} <- parse(arguments, []),
          {:ok, file} <- file(positional),
          {:ok, text} <- read_text(file, environment) do
@@ -95,8 +110,14 @@ defmodule Pipehat.CLI do
   defp parse(arguments, switches) do
     case OptionParser.parse(arguments, strict: switches) do
       {options, positional, []} -> {:ok, options, positional}
-      {_options, _positional, [{option, _value} | _rest]} -> {:error, {:invalid_option, option}}
+      {_options, _positional, [{option, _value} | _rest]} -> {:error, invalid(option, switches)}
     end
+  end
+
+  defp invalid(option, switches) do
+    known_options = for {name, _type} <- switches, do: OptionParser.to_argv([{name, "x"}]) |> hd()
+
+    if option in known_options, do: {:no_value, option}, else: {:unknown_option, option}
   end
 
   defp status([]), do: 0
@@ -121,8 +142,11 @@ defmodule Pipehat.CLI do
 
   defp select_dictionary(options, file, environment) do
     case {Keyword.fetch(options, :hl7_version), file} do
-      {{:ok, version}, _file} ->
+      {{:ok, version}, nil} ->
         {:ok, Dictionary.select_version(version)}
+
+      {{:ok, _version}, _file} ->
+        {:error, :file_and_version}
 
       {:error, nil} ->
         {:ok, Dictionary.select_version("2.5.1")}
@@ -144,7 +168,11 @@ defmodule Pipehat.CLI do
 
   defp read_messages(file, environment) do
     with {:ok, text} <- read_text(file, environment) do
-      with {:error, :not_hl7} <- MessageReader.read(text), do: {:error, {:not_hl7, file}}
+      case MessageReader.read(text) do
+        {:ok, messages} -> {:ok, messages}
+        {:error, :not_hl7} -> {:error, {:not_hl7, file}}
+        {:error, {:invalid_message, number}} -> {:error, {:invalid_message, file, number}}
+      end
     end
   end
 
@@ -156,8 +184,10 @@ defmodule Pipehat.CLI do
 
   defp failure(reason), do: %Result{status: 2, error: ["pipehat: ", describe(reason), "\n"]}
 
-  defp describe(:usage), do: ["the arguments are not complete.\n\n", @usage]
-  defp describe({:invalid_option, option}), do: [option, " is not a valid option here."]
+  defp describe(:usage), do: ["the arguments do not fit the command.\n\n", @usage]
+  defp describe({:unknown_option, option}), do: [option, " is not an option of this command."]
+  defp describe({:no_value, option}), do: [option, " needs a value."]
+  defp describe(:file_and_version), do: "give a file or --hl7-version, and not both."
 
   defp describe({:invalid_path, text}) do
     [text, " is not the path of a field. Write a path as PID-3, PID-3.1, or PID-3[2].1."]
@@ -168,7 +198,12 @@ defmodule Pipehat.CLI do
   end
 
   defp describe({:several_messages, file, count}) do
-    [file, " holds ", Integer.to_string(count), " messages, and diff takes one from each file."]
+    [
+      name(file),
+      " holds ",
+      Integer.to_string(count),
+      " messages, and diff takes one from each file."
+    ]
   end
 
   defp describe({:not_defined, path, version}) do
@@ -176,6 +211,14 @@ defmodule Pipehat.CLI do
   end
 
   defp describe({:unreadable, file, posix}), do: [file, ": ", :file.format_error(posix)]
-  defp describe({:not_hl7, "-"}), do: "the standard input holds no HL7 message."
-  defp describe({:not_hl7, file}), do: [file, " holds no HL7 message."]
+  defp describe({:not_hl7, file}), do: [name(file), " holds no HL7 message."]
+
+  defp describe({:invalid_message, file, number}) do
+    number = Integer.to_string(number)
+
+    ["message ", number, " of ", name(file), " has no valid MSH segment, with a type in MSH-9."]
+  end
+
+  defp name("-"), do: "the standard input"
+  defp name(file), do: file
 end
