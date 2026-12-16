@@ -11,14 +11,39 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
   def render(view) do
     name_width = name_width(view.segments)
 
-    Enum.map(view.segments, &segment(&1, name_width))
+    [header(view), "\n", Enum.map(view.segments, &segment(&1, name_width))]
   end
 
-  defp segment(segment, name_width) do
-    heading = Enum.reject([segment.path.path, segment.name], &is_nil/1)
+  defp header(%LabelledView{header: header} = view) do
+    type = join([header.message_type, header.description], "  ")
 
+    details =
+      join([version(view), applications(header), header.time, header.control_id], " · ")
+
+    [TerminalText.printable("#{type}   #{details}"), "\n"]
+  end
+
+  defp version(%LabelledView{selection: :exact, version: version}), do: "v#{version}"
+
+  defp version(%LabelledView{selection: {:nearest, declared_version}, version: version}) do
+    "v#{declared_version}, with the names of v#{version}"
+  end
+
+  defp version(%LabelledView{selection: :default, header: header, version: version}) do
+    "#{header.version || "no version"}, with the names of v#{version}"
+  end
+
+  defp applications(%{sending_application: nil, receiving_application: nil}), do: nil
+
+  defp applications(header) do
+    "#{header.sending_application || "?"} → #{header.receiving_application || "?"}"
+  end
+
+  defp join(texts, separator), do: texts |> Enum.reject(&is_nil/1) |> Enum.join(separator)
+
+  defp segment(segment, name_width) do
     [
-      [Enum.intersperse(heading, "  "), "\n"],
+      [join([segment.path.path, segment.name], "  "), "\n"],
       Enum.map(segment.fields, &field(&1, name_width))
     ]
   end

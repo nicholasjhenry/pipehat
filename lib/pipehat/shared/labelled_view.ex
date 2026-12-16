@@ -9,15 +9,18 @@ defmodule Pipehat.Shared.LabelledView do
 
   alias Pipehat.Shared.Dictionary
   alias Pipehat.Shared.ElementText
+  alias Pipehat.Shared.LabelledView.Header
   alias Pipehat.Shared.LabelledView.LabelledField
   alias Pipehat.Shared.LabelledView.LabelledSegment
   alias Pipehat.Shared.LabelledView.PresentField
   alias Pipehat.Shared.NumberedSegments
 
-  @enforce_keys [:selection, :version, :segments]
-  defstruct [:selection, :version, :segments]
+  @enforce_keys [:header, :selection, :version, :segments]
+  defstruct [:header, :selection, :version, :segments]
 
+  @typedoc "`version` is the version of the dictionary that names the fields."
   @type t :: %__MODULE__{
+          header: Header.t(),
           selection: Dictionary.selection(),
           version: String.t(),
           segments: [LabelledSegment.t()]
@@ -33,7 +36,12 @@ defmodule Pipehat.Shared.LabelledView do
         label_segment(numbered_segment, dictionary, separators)
       end
 
-    %__MODULE__{selection: selection, version: dictionary.version, segments: segments}
+    %__MODULE__{
+      header: Header.build(message, dictionary),
+      selection: selection,
+      version: dictionary.version,
+      segments: segments
+    }
   end
 
   defp label_segment({segment_id, number, segment}, dictionary, separators) do
