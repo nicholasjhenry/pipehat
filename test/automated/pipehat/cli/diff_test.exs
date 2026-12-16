@@ -9,6 +9,8 @@ defmodule Pipehat.CLI.DiffTest do
         {"equal messages", ["PID|1||12345||DOE^JANE"], ["PID|1||12345||DOE^JANE"]},
         {"trailing empty components", ["PID|1||||DOE^JANE"], ["PID|1||||DOE^JANE^^"]},
         {"absent and empty last field", ["PID|1||||DOE"], ["PID|1||||DOE|||"]},
+        {"component with and without delimiter", ["PID|1||||DOE^JANE"], ["PID|1||||DOE&^JANE"]},
+        {"field of delimiters only", ["PID|1||||^^||F"], ["PID|1||||||F"]},
         {"trailing empty repetition", ["PID|1||12345"], ["PID|1||12345~"]}
       ] do
     describe "comparing #{condition}" do
@@ -49,7 +51,13 @@ defmodule Pipehat.CLI.DiffTest do
          "PID-3[2]\n  - 456\n  + 789\n"},
         {"later segment of same name", ["OBX|1|NM|GLU||5", "OBX|2|NM|NA||7"],
          ["OBX|1|NM|GLU||5", "OBX|2|NM|NA||8"], "OBX[2]-5\n  - 7\n  + 8\n"},
-        {"segment in one message only", ["PID|1"], ["PID|1", "NTE|1||FASTING^12H"],
+        {"component in another position", ["PID|1||||DOE"], ["PID|1||||^DOE"],
+         "PID-5\n  - DOE\n  + ^DOE\n"},
+        {"fields past the ninth", ["PID|1|A||||||||||B"], ["PID|1|C||||||||||D"],
+         "PID-2\n  - A\n  + C\nPID-12\n  - B\n  + D\n"},
+        {"segment in first message only", ["PID|1", "NTE|1||A~B"], ["PID|1"],
+         "NTE\n  - NTE|1||A~B\n"},
+        {"segment in second message only", ["PID|1"], ["PID|1", "NTE|1||FASTING^12H"],
          "NTE\n  + NTE|1||FASTING^12H\n"},
         {"empty field and HL7 null", ["PID|1||||||||DOE"], ["PID|1||||||\"\"||DOE"],
          "PID-7\n  + \"\"\n"}
@@ -79,6 +87,31 @@ defmodule Pipehat.CLI.DiffTest do
 
         assert output == expected_output
       end
+    end
+  end
+
+  describe "comparing messages that declare different delimiters" do
+    setup do
+      control_files = %{
+        "left.hl7" => "MSH|^~\\&|EPIC||||||ADT^A01\rPID|1||||DOE^JANE|A^B\r",
+        "right.hl7" => "MSH|$~\\&|EPIC||||||ADT$A01\rPID|1||||DOE$JANE|A$C\r"
+      }
+
+      control_environment =
+        Controls.CLI.Environment.example(
+          read_file: Controls.CLI.Environment.file_reader(control_files)
+        )
+
+      result = CLI.run(["diff", "left.hl7", "right.hl7"], control_environment)
+
+      %{output: IO.iodata_to_binary(result.output)}
+    end
+
+    test "lists the fields whose components differ", %{output: output} do
+      expected_output =
+        "MSH-2\n  - ^~\\&\n  + $~\\&\nPID-6\n  - A^B\n  + A$C\n"
+
+      assert output == expected_output
     end
   end
 end

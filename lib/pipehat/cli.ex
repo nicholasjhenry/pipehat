@@ -36,6 +36,9 @@ defmodule Pipehat.CLI do
   @doc "The entry point of the executable."
   @spec main([String.t()]) :: no_return()
   def main(arguments) do
+    # The logger would report a closed pipe, which is no fault of a command
+    :logger.set_primary_config(:level, :none)
+
     # Bytes then pass unchanged through each device, whatever their encoding is
     :io.setopts(:standard_io, encoding: :latin1)
     :io.setopts(:standard_error, encoding: :latin1)
@@ -93,14 +96,13 @@ defmodule Pipehat.CLI do
     with {:ok, options, positional} <- parse(arguments, ignore: :keep),
          {:ok, left_file, right_file} <- two_files(positional),
          {:ok, ignored_fields} <- IgnoredFields.parse(Keyword.get_values(options, :ignore)),
-         {:ok, left_message, left_notice} <- read_one_message(left_file, environment),
-         {:ok, right_message, right_notice} <- read_one_message(right_file, environment) do
+         {:ok, left_message} <- read_one_message(left_file, environment),
+         {:ok, right_message} <- read_one_message(right_file, environment) do
       differences = CompareMessages.Query.differences(left_message, right_message, ignored_fields)
 
       %Result{
         status: status(differences),
-        output: CompareMessages.Renderer.render(differences),
-        error: [left_notice, right_notice]
+        output: CompareMessages.Renderer.render(differences)
       }
     else
       {:error, reason} -> failure(reason)
@@ -160,6 +162,7 @@ defmodule Pipehat.CLI do
   defp status([]), do: 0
   defp status(_findings), do: 1
 
+  defp two_files(["-", "-"]), do: {:error, :standard_input_twice}
   defp two_files([left_file, right_file]), do: {:ok, left_file, right_file}
   defp two_files(_positional), do: {:error, :usage}
 
@@ -197,7 +200,8 @@ defmodule Pipehat.CLI do
 
   defp read_one_message(file, environment) do
     case read_messages(file, environment) do
-      {:ok, [message], notice} -> {:ok, message, notice}
+      {:ok, [message], ""} -> {:ok, message}
+      {:ok, [_message], _notice} -> {:error, {:left_out_line, file}}
       {:ok, messages, _notice} -> {:error, {:several_messages, file, length(messages)}}
       {:error, reason} -> {:error, reason}
     end
@@ -243,14 +247,22 @@ defmodule Pipehat.CLI do
     "--mask needs a key of 16 characters or more in the variable PIPEHAT_MASK_KEY."
   end
 
+  defp describe(:standard_input_twice) do
+    "the standard input can be one of the two files only."
+  end
+
+  defp describe({:left_out_line, file}) do
+    [name(file), " holds a line that belongs to no segment, so it cannot be compared."]
+  end
+
   defp describe(:file_and_version), do: "give a file or --hl7-version, and not both."
 
   defp describe({:invalid_path, text}) do
-    [text, " is not the path of a field. Write a path as PID-3, PID-3.1, or PID-3[2].1."]
+    [visible(text), " is not the path of a field. Write a path as PID-3, PID-3.1, or PID-3[2].1."]
   end
 
   defp describe({:not_a_whole_field, text}) do
-    [text, " is not the path of a whole field, such as PID-3."]
+    [visible(text), " is not the path of a whole field, such as PID-3."]
   end
 
   defp describe({:several_messages, file, count}) do
@@ -274,6 +286,9 @@ defmodule Pipehat.CLI do
 
     ["message ", number, " of ", name(file), " has no valid MSH segment, with a type in MSH-9."]
   end
+
+  defp visible(""), do: "An empty text"
+  defp visible(text), do: text
 
   defp name("-"), do: "the standard input"
   defp name(file), do: file
