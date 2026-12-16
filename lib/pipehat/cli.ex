@@ -13,6 +13,7 @@ defmodule Pipehat.CLI do
 
   @usage """
   Usage:
+    pipehat FILE
     pipehat explain PATH [FILE] [--hl7-version VERSION]
 
   A path is written as PID-3[2].1, and FILE can be - for the standard input.
@@ -46,7 +47,15 @@ defmodule Pipehat.CLI do
     end
   end
 
-  def run(_arguments, _environment), do: failure(:usage)
+  def run(arguments, environment) do
+    with {:ok, _options, positional} <- parse(arguments, []),
+         {:ok, file} <- file(positional),
+         {:ok, text} <- read_text(file, environment) do
+      %Result{output: text}
+    else
+      {:error, reason} -> failure(reason)
+    end
+  end
 
   defp parse(arguments, switches) do
     case OptionParser.parse(arguments, strict: switches) do
@@ -54,6 +63,9 @@ defmodule Pipehat.CLI do
       {_options, _positional, [{option, _value} | _rest]} -> {:error, {:invalid_option, option}}
     end
   end
+
+  defp file([file]), do: {:ok, file}
+  defp file(_positional), do: {:error, :usage}
 
   defp path_and_optional_file([path]), do: {:ok, path, nil}
   defp path_and_optional_file([path, file]), do: {:ok, path, file}
