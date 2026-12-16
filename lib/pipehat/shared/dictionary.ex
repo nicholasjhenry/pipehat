@@ -45,6 +45,28 @@ defmodule Pipehat.Shared.Dictionary do
     end
   end
 
+  @doc """
+  Finds the definition of the element at a path: a field, or a component by the
+  data type of the element that holds it.
+  """
+  @spec fetch_definition(t(), HL7.Path.t()) ::
+          {:ok, FieldDefinition.t() | ComponentDefinition.t()} | :error
+  def fetch_definition(%__MODULE__{} = dictionary, %HL7.Path{} = path) do
+    with {:ok, segment_definition} <- Map.fetch(dictionary.segment_definitions, path.segment),
+         {:ok, field_definition} <- Map.fetch(segment_definition.field_definitions, path.field),
+         {:ok, definition} <- fetch_component(dictionary, field_definition, path.component) do
+      fetch_component(dictionary, definition, path.subcomponent)
+    end
+  end
+
+  defp fetch_component(_dictionary, definition, nil), do: {:ok, definition}
+
+  defp fetch_component(dictionary, definition, position) do
+    with {:ok, data_type} <- Map.fetch(dictionary.data_types, definition.data_type_code) do
+      Map.fetch(data_type.component_definitions, position)
+    end
+  end
+
   defp select_nearest(declared_version, parsed_version) do
     if declared_version in Data.versions() do
       {:exact, build(declared_version)}
