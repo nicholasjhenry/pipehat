@@ -9,6 +9,7 @@ defmodule Pipehat.Shared.LabelledView do
 
   alias Pipehat.Shared.Dictionary
   alias Pipehat.Shared.ElementText
+  alias Pipehat.Shared.LabelledView.Description
   alias Pipehat.Shared.LabelledView.Header
   alias Pipehat.Shared.LabelledView.LabelledField
   alias Pipehat.Shared.LabelledView.LabelledSegment
@@ -53,10 +54,12 @@ defmodule Pipehat.Shared.LabelledView do
     fields =
       for position <- 1..last_position//1,
           {repetition, value} <- repetitions(segment[position]) do
+        definition = field_definitions[position]
+
         %LabelledField{
           path: HL7.Path.new(field_path(path, position, repetition)),
-          definition: field_definitions[position],
-          value: field_value(value, separators)
+          definition: definition,
+          value: field_value(value, separators, &Description.describe(&1, definition, dictionary))
         }
       end
 
@@ -79,13 +82,14 @@ defmodule Pipehat.Shared.LabelledView do
 
   defp repetitions(value), do: [{1, value}]
 
-  defp field_value(value, separators) do
+  defp field_value(value, separators, describe) do
     if ElementText.empty?(value) do
       :empty
     else
       %PresentField{
         element: value,
-        text: ElementText.write(value, :repetition, separators)
+        text: ElementText.write(value, :repetition, separators),
+        description: describe.(value)
       }
     end
   end

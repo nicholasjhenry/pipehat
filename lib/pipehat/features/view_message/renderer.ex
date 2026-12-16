@@ -3,6 +3,7 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
 
   alias Pipehat.Shared.LabelledView
   alias Pipehat.Shared.LabelledView.LabelledField
+  alias Pipehat.Shared.LabelledView.PresentField
   alias Pipehat.Shared.TerminalText
 
   @position_width 6
@@ -72,7 +73,12 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
   defp repetition(%HL7.Path{repetition: repetition}), do: "[#{repetition}]"
 
   defp value(:empty), do: ""
-  defp value(present_field), do: TerminalText.printable(present_field.text)
+
+  defp value(%PresentField{description: nil, text: text}), do: TerminalText.printable(text)
+
+  defp value(%PresentField{description: description, text: text}) do
+    [TerminalText.printable(text), "  (", description, ")"]
+  end
 
   defp name_width(segments) do
     for(

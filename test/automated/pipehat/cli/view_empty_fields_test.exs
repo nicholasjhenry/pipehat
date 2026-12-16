@@ -25,7 +25,7 @@ defmodule Pipehat.CLI.ViewEmptyFieldsTest do
         "MSH  Message Header",
         "     1     Field Separator       |",
         "     2     Encoding Characters   ^~\\&",
-        "     9     Message Type          ACK",
+        "     9     Message Type          ACK  (General acknowledgment message)",
         "PID  Patient Identification",
         "     1     Set ID - PID          1",
         "     5     Patient Name          DOE",

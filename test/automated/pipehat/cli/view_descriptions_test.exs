@@ -1,0 +1,55 @@
+defmodule Pipehat.CLI.ViewDescriptionsTest do
+  # FR-0005, and the fields of FR-0006
+  use ExUnit.Case, async: true
+
+  alias Pipehat.CLI
+  alias Pipehat.Controls
+
+  for {condition, segment, expected_line} <- [
+        {"code of a table", "PID|1|||||||F", "8     Administrative Sex  F  (Female)"},
+        {"code with other components", "PV1|1|I^X", "2     Patient Class     I^X  (Inpatient)"},
+        {"code that the table does not hold", "PID|1|||||||Q", "8     Administrative Sex  Q"},
+        {"code of a table with no values", "PID|1||||||||||||||EN", "15     Primary Language  EN"}
+      ] do
+    describe "viewing #{condition}" do
+      setup do
+        control_text =
+          Controls.Message.segments(["MSH|^~\\&|||||||ACK|||2.5.1", unquote(segment)])
+
+        control_environment = Controls.CLI.Environment.holding(control_text)
+
+        result = CLI.run([Controls.CLI.Environment.file_name()], control_environment)
+
+        line =
+          result.output |> IO.iodata_to_binary() |> String.split("\n", trim: true) |> List.last()
+
+        %{words: String.split(line)}
+      end
+
+      test "displays the value with its description", %{words: words} do
+        expected_words = String.split(unquote(expected_line))
+
+        assert words == expected_words
+      end
+    end
+  end
+
+  describe "viewing code in only component" do
+    setup do
+      control_text = Controls.Message.segments(["MSH|^~\\&|||||||ADT^A01||P|2.5.1"])
+      control_environment = Controls.CLI.Environment.holding(control_text)
+
+      result = CLI.run([Controls.CLI.Environment.file_name()], control_environment)
+
+      %{output: IO.iodata_to_binary(result.output)}
+    end
+
+    test "displays the description of the component", %{output: output} do
+      assert output =~ ~r/Processing ID +P  \(Production\)$/m
+    end
+
+    test "displays no description of a value with more components", %{output: output} do
+      assert output =~ ~r/Message Type +ADT\^A01$/m
+    end
+  end
+end

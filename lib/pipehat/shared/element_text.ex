@@ -39,6 +39,11 @@ defmodule Pipehat.Shared.ElementText do
   def empty?(text) when is_binary(text), do: text == ""
   def empty?(elements), do: Enum.all?(elements, fn {_position, element} -> empty?(element) end)
 
+  @doc "The first component of a value, or the first subcomponent of that."
+  @spec first_part(String.t() | map() | nil) :: String.t() | nil
+  def first_part(elements) when is_map(elements), do: first_part(elements[1])
+  def first_part(text_or_nil), do: text_or_nil
+
   @doc "Writes a segment, without the character that ends it."
   @spec write_segment(map(), Separators.t()) :: String.t()
   def write_segment(%{0 => "MSH"} = segment, separators) do
