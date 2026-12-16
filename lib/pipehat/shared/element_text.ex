@@ -33,6 +33,12 @@ defmodule Pipehat.Shared.ElementText do
     join(subcomponents, 1, separators.subcomponent, &write(&1, :component, separators))
   end
 
+  @doc "Tells whether a value holds nothing but delimiters. The HL7 null is not empty."
+  @spec empty?(String.t() | map() | nil) :: boolean()
+  def empty?(nil), do: true
+  def empty?(text) when is_binary(text), do: text == ""
+  def empty?(elements), do: Enum.all?(elements, fn {_position, element} -> empty?(element) end)
+
   @doc "Writes a segment, without the character that ends it."
   @spec write_segment(map(), Separators.t()) :: String.t()
   def write_segment(%{0 => "MSH"} = segment, separators) do

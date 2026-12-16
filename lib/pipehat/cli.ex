@@ -12,8 +12,10 @@ defmodule Pipehat.CLI do
   alias Pipehat.Features.ExplainField
   alias Pipehat.Features.GetValue
   alias Pipehat.Features.MaskMessage
+  alias Pipehat.Features.ViewMessage
   alias Pipehat.Shared.Dictionary
   alias Pipehat.Shared.FieldPath
+  alias Pipehat.Shared.LabelledView
   alias Pipehat.Shared.MessageReader
 
   @usage """
@@ -125,13 +127,17 @@ defmodule Pipehat.CLI do
 
   defp run_command(arguments, environment) do
     with {:ok, options, positional} <- parse(arguments, mask: :boolean),
-         {:ok, file} <- file(positional) do
-      if options[:mask], do: mask(file, environment), else: print_raw_text(file, environment)
+         {:ok, file} <- file(positional),
+         {:ok, mask} <- mask(options, environment) do
+      if environment.terminal? or options != [],
+        do: print_messages(file, mask, environment),
+        else: print_raw_text(file, environment)
     else
       {:error, reason} -> failure(reason)
     end
   end
 
+  # The bytes pass through unread, so that pipehat is safe in the middle of a script
   defp print_raw_text(file, environment) do
     case read_text(file, environment) do
       {:ok, text} -> %Result{output: text}
@@ -139,17 +145,40 @@ defmodule Pipehat.CLI do
     end
   end
 
-  defp mask(file, environment) do
-    with {:ok, masking_key} <- masking_key(environment),
-         {:ok, messages, notice} <- read_messages(file, environment) do
-      masked_messages = Enum.map(messages, &MaskMessage.Query.mask(&1, masking_key))
+  defp print_messages(file, {mask, mask_notice}, environment) do
+    case read_messages(file, environment) do
+      {:ok, messages, notice} ->
+        messages = Enum.map(messages, mask)
 
-      %Result{
-        output: Enum.map(masked_messages, &to_string/1),
-        error: [notice, notice(@mask_notice)]
-      }
+        %Result{output: write_messages(messages, environment), error: [notice, mask_notice]}
+
+      {:error, reason} ->
+        failure(reason)
+    end
+  end
+
+  defp write_messages(messages, %Environment{terminal?: false}) do
+    Enum.map(messages, &to_string/1)
+  end
+
+  defp write_messages(messages, _environment) do
+    messages
+    |> Enum.map(
+      &(&1
+        |> LabelledView.build(Dictionary.select(&1))
+        |> ViewMessage.Renderer.render())
+    )
+    |> Enum.intersperse("\n")
+  end
+
+  # What --mask does to a message, and what it reports
+  defp mask(options, environment) do
+    if options[:mask] do
+      with {:ok, masking_key} <- masking_key(environment) do
+        {:ok, {&MaskMessage.Query.mask(&1, masking_key), notice(@mask_notice)}}
+      end
     else
-      {:error, reason} -> failure(reason)
+      {:ok, {&Function.identity/1, ""}}
     end
   end
 

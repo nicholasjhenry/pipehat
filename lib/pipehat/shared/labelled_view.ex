@@ -1,0 +1,84 @@
+defmodule Pipehat.Shared.LabelledView do
+  @moduledoc """
+  A message joined with its dictionary: each segment and each field has its name, its
+  path, and its value.
+
+  The view holds every field that the dictionary defines, also the empty ones. A
+  repetition of a field is a labelled field of its own.
+  """
+
+  alias Pipehat.Shared.Dictionary
+  alias Pipehat.Shared.ElementText
+  alias Pipehat.Shared.LabelledView.LabelledField
+  alias Pipehat.Shared.LabelledView.LabelledSegment
+  alias Pipehat.Shared.LabelledView.PresentField
+  alias Pipehat.Shared.NumberedSegments
+
+  @enforce_keys [:selection, :version, :segments]
+  defstruct [:selection, :version, :segments]
+
+  @type t :: %__MODULE__{
+          selection: Dictionary.selection(),
+          version: String.t(),
+          segments: [LabelledSegment.t()]
+        }
+
+  @doc "Labels a message with the names of a selected dictionary."
+  @spec build(HL7.t(), {Dictionary.selection(), Dictionary.t()}) :: t()
+  def build(message, {selection, dictionary}) do
+    separators = ElementText.separators(message)
+
+    segments =
+      for numbered_segment <- NumberedSegments.number(message) do
+        label_segment(numbered_segment, dictionary, separators)
+      end
+
+    %__MODULE__{selection: selection, version: dictionary.version, segments: segments}
+  end
+
+  defp label_segment({segment_id, number, segment}, dictionary, separators) do
+    path = if number == 1, do: segment_id, else: "#{segment_id}[#{number}]"
+    definition = dictionary.segment_definitions[segment_id]
+    field_definitions = if definition, do: definition.field_definitions, else: %{}
+    last_position = Enum.max(Map.keys(segment) ++ Map.keys(field_definitions))
+
+    fields =
+      for position <- 1..last_position//1,
+          {repetition, value} <- repetitions(segment[position]) do
+        %LabelledField{
+          path: HL7.Path.new(field_path(path, position, repetition)),
+          definition: field_definitions[position],
+          value: field_value(value, separators)
+        }
+      end
+
+    %LabelledSegment{
+      path: HL7.Path.new(path),
+      name: definition && definition.name,
+      raw_line: ElementText.write_segment(segment, separators),
+      fields: fields
+    }
+  end
+
+  defp field_path(path, position, 1), do: "#{path}-#{position}"
+  defp field_path(path, position, repetition), do: "#{path}-#{position}[#{repetition}]"
+
+  defp repetitions(repetitions) when is_map(repetitions) do
+    last_repetition = repetitions |> Map.keys() |> Enum.max()
+
+    Enum.map(1..last_repetition, &{&1, repetitions[&1]})
+  end
+
+  defp repetitions(value), do: [{1, value}]
+
+  defp field_value(value, separators) do
+    if ElementText.empty?(value) do
+      :empty
+    else
+      %PresentField{
+        element: value,
+        text: ElementText.write(value, :repetition, separators)
+      }
+    end
+  end
+end
