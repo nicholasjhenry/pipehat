@@ -5,6 +5,7 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
   """
 
   alias Pipehat.Features.BrowseMessage.Browser
+  alias Pipehat.Features.BrowseMessage.RawLine
   alias Pipehat.Shared.LabelledView.LabelledField
   alias Pipehat.Shared.LabelledView.PresentField
   alias Pipehat.Shared.TerminalText
@@ -21,7 +22,7 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
     lines =
       [title(browser)] ++
         panels(browser, width, panel_height) ++
-        [rule, raw_line(browser), "", rule, keys(browser)]
+        [rule] ++ RawLine.lines(browser, width) ++ [rule, keys(browser)]
 
     lines |> Enum.take(height) |> Enum.map(&fit(&1, width))
   end
@@ -109,8 +110,6 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
     do: ["(#{description})"]
 
   defp description_lines(_value), do: []
-
-  defp raw_line(browser), do: TerminalText.printable(Browser.current_segment(browser).raw_line)
 
   defp keys(browser), do: "#{browser.cursor.path}   ←→ field   ↑↓ segment   q quit"
 
