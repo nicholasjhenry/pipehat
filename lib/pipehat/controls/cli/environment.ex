@@ -13,6 +13,8 @@ defmodule Pipehat.Controls.CLI.Environment do
   def example(attrs \\ %{}) do
     defaults = %{
       terminal?: true,
+      interactive?: true,
+      open_browser: fn _browser -> :ok end,
       read_file: file_reader(%{file_name() => Controls.Message.text()}),
       read_standard_input: fn -> {:ok, Controls.Message.text()} end,
       masking_key: Controls.MaskingKey.example()

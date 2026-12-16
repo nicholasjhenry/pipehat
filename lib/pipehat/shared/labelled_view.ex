@@ -45,6 +45,17 @@ defmodule Pipehat.Shared.LabelledView do
     }
   end
 
+  @doc "Leaves out the empty fields of each segment. A segment with no other field stays."
+  @spec hide_empty_fields(t()) :: t()
+  def hide_empty_fields(view) do
+    segments =
+      for segment <- view.segments do
+        %{segment | fields: Enum.reject(segment.fields, &(&1.value == :empty))}
+      end
+
+    %{view | segments: segments}
+  end
+
   defp label_segment({segment_id, number, segment}, dictionary, separators) do
     path = if number == 1, do: segment_id, else: "#{segment_id}[#{number}]"
     definition = dictionary.segment_definitions[segment_id]

@@ -34,7 +34,7 @@
 "98": ["Type of Agreement",{"M":"Maternity","S":"Standard","U":"Unified"}],
 "100": ["Invocation event",{"D":"On discharge","O":"On receipt of order","R":"At time service is completed","S":"At time service is started","T":"At a designated date/time"}],
 "103": ["Processing ID",{"D":"Debugging","P":"Production","T":"Training"}],
-"104": ["Version ID",{"2.0":"Release 2.0","2.0D":"Demo 2.0","2.1":"Release 2. 1","2.2":"Release 2.2","2.3":"Release 2.3","2.3.1":"Release 2.3.1","2.4":"Release 2.4","2.5":"Release 2.5","2.5.1":"Release 1.5.1","2.6":"Release 2.6"}],
+"104": ["Version ID",{"2.0":"Release 2.0","2.0D":"Demo 2.0","2.1":"Release 2.1","2.2":"Release 2.2","2.3":"Release 2.3","2.3.1":"Release 2.3.1","2.4":"Release 2.4","2.5":"Release 2.5","2.5.1":"Release 2.5.1","2.6":"Release 2.6"}],
 "105": ["Source of comment",{"L":"Ancillary (filler) department is source of comment","O":"Other system is source of comment","P":"Orderer (placer) is source of comment"}],
 "106": ["Query/response format code",{"D":"Response is in display format","R":"Response is in record-oriented format","T":"Response is in tabular format"}],
 "107": ["Deferred response type",{"B":"Before the Date/Time specified","L":"Later than the Date/Time specified"}],

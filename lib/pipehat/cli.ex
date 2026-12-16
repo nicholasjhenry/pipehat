@@ -7,6 +7,7 @@ defmodule Pipehat.CLI do
   alias Pipehat.CLI.Environment
   alias Pipehat.CLI.Result
   alias Pipehat.CLI.StandardOutput
+  alias Pipehat.Features.BrowseMessage.Browser
   alias Pipehat.Features.CheckMessage
   alias Pipehat.Features.CompareMessages
   alias Pipehat.Features.CompareMessages.IgnoredFields
@@ -23,12 +24,14 @@ defmodule Pipehat.CLI do
   @usage """
   Usage:
     pipehat [--all] [--json] [--mask] FILE
+    pipehat -i [--all] [--mask] FILE
     pipehat get PATH FILE
     pipehat diff FILE FILE [--ignore PATH]...
     pipehat check FILE
     pipehat explain PATH [FILE | --hl7-version VERSION]
 
   A path is written as PID-3[2].1, and FILE can be - for the standard input.
+  -i opens the first message in a browser, where each key is shown.
   check looks at the required fields, the codes, and the lengths of fields only.
   --all displays the empty fields too.
   --json prints one JSON object for each message.
@@ -36,6 +39,8 @@ defmodule Pipehat.CLI do
   patient, next of kin, guarantor, and insured person. It takes its key from the
   variable PIPEHAT_MASK_KEY, which needs 16 characters or more.
   """
+
+  @view_switches [all: :boolean, interactive: :boolean, json: :boolean, mask: :boolean]
 
   @minimum_masking_key_length 16
 
@@ -152,15 +157,38 @@ defmodule Pipehat.CLI do
 
   defp run_command(arguments, environment) do
     with {:ok, options, positional} <-
-           parse(arguments, all: :boolean, json: :boolean, mask: :boolean),
+           parse(arguments, @view_switches),
          {:ok, file} <- file(positional),
          {:ok, mask} <- mask(options, environment) do
-      if environment.terminal? or options != [],
-        do: print_messages(file, mask, options, environment),
-        else: print_raw_text(file, environment)
+      cond do
+        options[:interactive] -> browse(file, mask, options, environment)
+        environment.terminal? or options != [] -> print_messages(file, mask, options, environment)
+        true -> print_raw_text(file, environment)
+      end
     else
       {:error, reason} -> failure(reason)
     end
+  end
+
+  defp browse("-", _mask, _options, _environment), do: failure(:browser_needs_file)
+
+  defp browse(_file, _mask, _options, %Environment{interactive?: false}),
+    do: failure(:browser_needs_terminal)
+
+  defp browse(file, {mask, mask_notice}, options, environment) do
+    with {:ok, [message | _rest] = messages, source} <- read_messages(file, environment),
+         all_fields? = Keyword.get(options, :all, false),
+         browser = message |> mask.() |> view() |> Browser.open(length(messages), all_fields?),
+         :ok <- open(browser, environment) do
+      %Result{error: [source.notice, mask_notice]}
+    else
+      {:error, reason} -> failure(reason)
+    end
+  end
+
+  defp open(browser, environment) do
+    with {:error, reason} <- environment.open_browser.(browser),
+         do: {:error, {:browser_failed, reason}}
   end
 
   # The bytes pass through unread, so that pipehat is safe in the middle of a script
@@ -229,11 +257,13 @@ defmodule Pipehat.CLI do
   defp masking_key(_environment), do: {:error, :no_masking_key}
 
   defp parse(arguments, switches) do
-    case OptionParser.parse(arguments, strict: switches) do
+    case OptionParser.parse(arguments, strict: switches, aliases: aliases(switches)) do
       {options, positional, []} -> {:ok, options, positional}
       {_options, _positional, [{option, _value} | _rest]} -> {:error, invalid(option, switches)}
     end
   end
+
+  defp aliases(switches), do: if(switches[:interactive], do: [i: :interactive], else: [])
 
   defp invalid(option, switches) do
     known_options = for {name, _type} <- switches, do: OptionParser.to_argv([{name, "x"}]) |> hd()
@@ -335,6 +365,18 @@ defmodule Pipehat.CLI do
 
   defp describe(:no_masking_key) do
     "--mask needs a key of 16 characters or more in the variable PIPEHAT_MASK_KEY."
+  end
+
+  defp describe(:browser_needs_file) do
+    "-i needs a file, because the keys come from the standard input."
+  end
+
+  defp describe(:browser_needs_terminal) do
+    "-i needs a terminal for its input and its output."
+  end
+
+  defp describe({:browser_failed, reason}) do
+    ["the browser stopped with an error: ", inspect(reason), "."]
   end
 
   defp describe(:standard_input_twice) do

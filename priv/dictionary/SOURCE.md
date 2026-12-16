@@ -21,3 +21,4 @@ A field and a component are each a list of six values, in order of position: nam
 - The segment structure of each message is left out, because pipehat does not check it.
 - In version 2.6, the name of the first field of IVT, PCE, PYE, REL, and VND held a dash with a damaged encoding. It is now a hyphen.
 - In version 2.6, the source also lists the data type ED, "Encapsulated Data", as a segment. That segment is removed.
+- In table 104, the description of version 2.5.1 read "Release 1.5.1", and that of 2.1 read "Release 2. 1". They now name their version.

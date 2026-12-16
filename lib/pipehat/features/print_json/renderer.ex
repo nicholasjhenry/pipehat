@@ -7,20 +7,19 @@ defmodule Pipehat.Features.PrintJSON.Renderer do
   @doc "Writes a view. The empty fields are left out, unless all fields are asked for."
   @spec render(LabelledView.t(), all_fields? :: boolean()) :: iodata()
   def render(view, all_fields?) do
+    view = if all_fields?, do: view, else: LabelledView.hide_empty_fields(view)
+
     object = %{
       header: Map.from_struct(view.header),
       dictionary_version: view.version,
-      segments: Enum.map(view.segments, &segment(&1, all_fields?))
+      segments: Enum.map(view.segments, &segment/1)
     }
 
     [JSON.encode_to_iodata!(object), "\n"]
   end
 
-  defp segment(segment, all_fields?) do
-    fields =
-      if all_fields?, do: segment.fields, else: Enum.reject(segment.fields, &(&1.value == :empty))
-
-    %{path: segment.path.path, name: segment.name, fields: Enum.map(fields, &field/1)}
+  defp segment(segment) do
+    %{path: segment.path.path, name: segment.name, fields: Enum.map(segment.fields, &field/1)}
   end
 
   defp field(%LabelledField{value: :empty} = field) do

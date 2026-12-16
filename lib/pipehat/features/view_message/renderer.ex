@@ -12,16 +12,10 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
   @doc "Writes a view. The empty fields are left out, unless all fields are asked for."
   @spec render(LabelledView.t(), all_fields? :: boolean()) :: iodata()
   def render(view, all_fields?) do
-    segments =
-      if all_fields?, do: view.segments, else: Enum.map(view.segments, &hide_empty_fields/1)
+    view = if all_fields?, do: view, else: LabelledView.hide_empty_fields(view)
+    name_width = name_width(view.segments)
 
-    name_width = name_width(segments)
-
-    [header(view), "\n", Enum.map(segments, &segment(&1, name_width))]
-  end
-
-  defp hide_empty_fields(segment) do
-    %{segment | fields: Enum.reject(segment.fields, &(&1.value == :empty))}
+    [header(view), "\n", Enum.map(view.segments, &segment(&1, name_width))]
   end
 
   defp header(%LabelledView{header: header} = view) do
