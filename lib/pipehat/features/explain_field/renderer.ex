@@ -4,6 +4,7 @@ defmodule Pipehat.Features.ExplainField.Renderer do
   alias Pipehat.Features.ExplainField.Explanation
   alias Pipehat.Shared.Dictionary.DataType
   alias Pipehat.Shared.Dictionary.FieldDefinition
+  alias Pipehat.Shared.Dictionary.Table
 
   @label_width 16
 
@@ -20,12 +21,39 @@ defmodule Pipehat.Features.ExplainField.Renderer do
       repetitions(definition),
       line("Maximum length", limit(definition.maximum_length)),
       data_type(explanation),
-      components(explanation.data_type)
+      table(explanation),
+      components(explanation.data_type),
+      coded_values(explanation.table)
     ]
   end
 
   defp data_type(%Explanation{data_type: data_type}) do
     line("Data type", [data_type.code, "  ", data_type.name])
+  end
+
+  defp table(%Explanation{definition: %{table_number: nil}}), do: []
+
+  defp table(%Explanation{table: nil, definition: definition}) do
+    line("Table", [table_number(definition.table_number), "  (no values in the dictionary)"])
+  end
+
+  defp table(%Explanation{table: table}) do
+    line("Table", [table_number(table.number), "  ", table.name])
+  end
+
+  defp table_number(number), do: number |> Integer.to_string() |> String.pad_leading(4, "0")
+
+  defp coded_values(nil), do: []
+
+  defp coded_values(%Table{coded_values: coded_values}) do
+    code_width = coded_values |> Map.keys() |> Enum.map(&String.length/1) |> Enum.max()
+
+    rows =
+      for {code, description} <- Enum.sort(coded_values) do
+        ["    ", String.pad_trailing(code, code_width), "  ", description, "\n"]
+      end
+
+    ["\n  Values\n", rows]
   end
 
   defp components(%DataType{component_definitions: none}) when none == %{}, do: []
