@@ -9,9 +9,14 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
 
   @spec render(LabelledView.t()) :: iodata()
   def render(view) do
-    name_width = name_width(view.segments)
+    segments = Enum.map(view.segments, &hide_empty_fields/1)
+    name_width = name_width(segments)
 
-    [header(view), "\n", Enum.map(view.segments, &segment(&1, name_width))]
+    [header(view), "\n", Enum.map(segments, &segment(&1, name_width))]
+  end
+
+  defp hide_empty_fields(segment) do
+    %{segment | fields: Enum.reject(segment.fields, &(&1.value == :empty))}
   end
 
   defp header(%LabelledView{header: header} = view) do
