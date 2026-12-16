@@ -7,6 +7,7 @@ defmodule Pipehat.CLI do
   alias Pipehat.CLI.Environment
   alias Pipehat.CLI.Result
   alias Pipehat.CLI.StandardOutput
+  alias Pipehat.Features.CheckMessage
   alias Pipehat.Features.CompareMessages
   alias Pipehat.Features.CompareMessages.IgnoredFields
   alias Pipehat.Features.ExplainField
@@ -23,9 +24,11 @@ defmodule Pipehat.CLI do
     pipehat [--all] [--mask] FILE
     pipehat get PATH FILE
     pipehat diff FILE FILE [--ignore PATH]...
+    pipehat check FILE
     pipehat explain PATH [FILE | --hl7-version VERSION]
 
   A path is written as PID-3[2].1, and FILE can be - for the standard input.
+  check looks at the required fields, the codes, and the lengths of fields only.
   --all displays the empty fields too.
   --mask replaces the names, identifiers, dates, addresses, and phone numbers of the
   patient, next of kin, guarantor, and insured person. It takes its key from the
@@ -120,6 +123,25 @@ defmodule Pipehat.CLI do
       %Result{
         status: status(differences),
         output: CompareMessages.Renderer.render(differences)
+      }
+    else
+      {:error, reason} -> failure(reason)
+    end
+  end
+
+  defp run_command(["check" | arguments], environment) do
+    with {:ok, _options, positional} <- parse(arguments, []),
+         {:ok, file} <- file(positional),
+         {:ok, messages, source} <- read_messages(file, environment) do
+      checks = CheckMessage.Query.check(messages)
+
+      %Result{
+        status: checks |> Enum.flat_map(& &1.issues) |> status(),
+        output: CheckMessage.Renderer.render(checks),
+        error: [
+          source.notice,
+          checks |> CheckMessage.Renderer.render_versions() |> Enum.map(&notice/1)
+        ]
       }
     else
       {:error, reason} -> failure(reason)
