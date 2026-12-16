@@ -159,4 +159,52 @@ defmodule Pipehat.Features.BrowseMessage.ViewTest do
       assert lines |> List.last() |> String.trim_trailing() == expected_line
     end
   end
+
+  for {condition, keys} <- [
+        {"search that finds nothing", ["/", "Z", "Enter"]},
+        {"copy", ["y"]}
+      ] do
+    describe "pressing key after the notice of #{condition}" do
+      setup do
+        control_options = [browser: Controls.Browser.example(), copy: fn _text -> :ok end]
+        session = Breeze.Test.start!(View, size: {80, 20}, start_opts: control_options)
+        on_exit(fn -> Breeze.Test.stop(session) end)
+
+        Enum.each(unquote(keys) ++ ["ArrowRight"], &Breeze.Test.input(session, &1))
+
+        %{lines: session |> Breeze.Test.render_text!() |> String.split("\n")}
+      end
+
+      test "displays the keys again", %{lines: lines} do
+        expected_line =
+          "MSH-2   ←→ field   ↑↓ segment   / search   n next   y copy path   q quit"
+
+        assert lines |> List.last() |> String.trim_trailing() == expected_line
+      end
+    end
+  end
+
+  describe "pressing y in a terminal" do
+    setup do
+      control_browser = Controls.Browser.example()
+
+      # The session writes to the output of the process that starts it
+      output =
+        ExUnit.CaptureIO.capture_io(fn ->
+          session =
+            Breeze.Test.start!(View, size: {80, 20}, start_opts: [browser: control_browser])
+
+          Breeze.Test.input(session, "y")
+          Breeze.Test.stop(session)
+        end)
+
+      %{output: output}
+    end
+
+    test "asks the terminal to fill the clipboard", %{output: output} do
+      expected_output = "\e]52;c;TVNILTE=\e\\"
+
+      assert output == expected_output
+    end
+  end
 end

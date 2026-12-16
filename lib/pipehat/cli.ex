@@ -265,7 +265,11 @@ defmodule Pipehat.CLI do
   end
 
   defp check_options(options) do
-    if options[:check] && options[:json], do: {:error, :issues_as_json}, else: :ok
+    cond do
+      options[:interactive] && options[:json] -> {:error, :browser_as_json}
+      options[:check] && options[:json] -> {:error, :issues_as_json}
+      true -> :ok
+    end
   end
 
   # What --mask does to a message, and what it reports
@@ -397,6 +401,10 @@ defmodule Pipehat.CLI do
 
   defp describe(:no_masking_key) do
     "--mask needs a key of 16 characters or more in the variable PIPEHAT_MASK_KEY."
+  end
+
+  defp describe(:browser_as_json) do
+    "-i displays a browser, so it cannot be given with --json."
   end
 
   defp describe(:issues_as_json) do

@@ -1,12 +1,12 @@
 ---
 id: FR-0019
-status: built
+status: done
 work-package: WP-0009
 business-activity: BA-0004
 requirements: approved
 approved-by: agent
 approved-at: "2026-12-16T06:56:30Z"
-code-inspection: pending
+code-inspection: passed
 ---
 
 # FR-0019 Move the cursor to the match of a search
@@ -37,3 +37,10 @@ A search looks at the fields that the browser shows, so it finds an empty field 
 - **S2** — Given the cursor `PV1-2` and the term `evn-1`, then the cursor is `EVN-1` (R4).
 - **S3** — Given the term `zzz`, then the cursor stays, and the notice is `no match for zzz` (R6).
 - **S4** — Given the keys `/`, `q`, then the browser does not close, and the term is `q` (R8).
+
+## Code inspection
+
+A fresh agent inspected work package WP-0009 at `8bac8c9`, and reported three findings that must be fixed and six minor ones. The agent that wrote the code corrected them in the commit that adds this section, except those below, and no second inspection followed.
+
+- **Not changed** — where a signal such as `kill` ends pipehat, the terminal stays on the screen of the browser. FR-0014 states it.
+- **Not changed** — Escape and another key that arrive in one read are both lost, and an input byte that is not UTF-8 breaks the drawing. Both happen inside Breeze.

@@ -5,12 +5,14 @@ defmodule Pipehat.CLI.BrowseRefusedTest do
   alias Pipehat.CLI
   alias Pipehat.Controls
 
-  for {condition, file, attrs, expected_error} <- [
-        {"no terminal", "some-message.hl7", [interactive?: false],
+  for {condition, options, file, attrs, expected_error} <- [
+        {"no terminal", [], "some-message.hl7", [interactive?: false],
          "-i needs a terminal for its input and its output"},
-        {"standard input", "-", [],
+        {"JSON", ["--json"], "some-message.hl7", [],
+         "-i displays a browser, so it cannot be given with --json"},
+        {"standard input", [], "-", [],
          "-i needs a file, because the keys come from the standard input"},
-        {"browser that fails", "some-message.hl7", [open_browser: {:error, :some_reason}],
+        {"browser that fails", [], "some-message.hl7", [open_browser: {:error, :some_reason}],
          "the browser stopped with an error"}
       ] do
     describe "browsing message with #{condition}" do
@@ -22,7 +24,7 @@ defmodule Pipehat.CLI.BrowseRefusedTest do
 
         control_environment = Controls.CLI.Environment.example(attrs)
 
-        result = CLI.run(["-i", unquote(file)], control_environment)
+        result = CLI.run(["-i"] ++ unquote(options) ++ [unquote(file)], control_environment)
 
         %{status: result.status, error: IO.iodata_to_binary(result.error)}
       end

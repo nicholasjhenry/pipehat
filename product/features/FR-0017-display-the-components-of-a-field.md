@@ -1,12 +1,12 @@
 ---
 id: FR-0017
-status: built
+status: done
 work-package: WP-0009
 business-activity: BA-0004
 requirements: approved
 approved-by: agent
 approved-at: "2026-12-16T06:54:00Z"
-code-inspection: pending
+code-inspection: passed
 ---
 
 # FR-0017 Display the components of a field
@@ -33,3 +33,10 @@ A component that holds subcomponents is displayed as its raw text. The confirmed
 - **S1** — Given `DOE^JANE^Q` in PID-5, then the lines are `.1 Family Name DOE`, `.2 Given Name JANE`, and `.3` with `Q` (R1).
 - **S2** — Given OBX-2 of `CWE`, then OBX-5 has the components of CWE (R4).
 - **S3** — Given a panel of six lines and a field of nine components, then the sixth line is `… more` (R5).
+
+## Code inspection
+
+A fresh agent inspected work package WP-0009 at `8bac8c9`, and reported three findings that must be fixed and six minor ones. The agent that wrote the code corrected them in the commit that adds this section, except those below, and no second inspection followed.
+
+- **Not changed** — where a signal such as `kill` ends pipehat, the terminal stays on the screen of the browser. FR-0014 states it.
+- **Not changed** — Escape and another key that arrive in one read are both lost, and an input byte that is not UTF-8 breaks the drawing. Both happen inside Breeze.

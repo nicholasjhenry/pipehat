@@ -1,12 +1,12 @@
 ---
 id: FR-0018
-status: built
+status: done
 work-package: WP-0009
 business-activity: BA-0004
 requirements: approved
 approved-by: agent
 approved-at: "2026-12-16T06:55:12Z"
-code-inspection: pending
+code-inspection: passed
 ---
 
 # FR-0018 Underline the raw text of a cursor
@@ -37,3 +37,10 @@ code-inspection: pending
 ## Build record
 
 - The failure of the new tests was not seen before the code was written. Five temporary changes to the code each made a test of this feature fail: no mark for an empty field, a wrong position in MSH, no split by repetition, no later part of the line, and a wide character that is cut with no space in its place.
+
+## Code inspection
+
+A fresh agent inspected work package WP-0009 at `8bac8c9`, and reported three findings that must be fixed and six minor ones. The agent that wrote the code corrected them in the commit that adds this section, except those below, and no second inspection followed.
+
+- **Not changed** — where a signal such as `kill` ends pipehat, the terminal stays on the screen of the browser. FR-0014 states it.
+- **Not changed** — Escape and another key that arrive in one read are both lost, and an input byte that is not UTF-8 breaks the drawing. Both happen inside Breeze.

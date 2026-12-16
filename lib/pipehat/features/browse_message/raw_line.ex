@@ -10,7 +10,7 @@ defmodule Pipehat.Features.BrowseMessage.RawLine do
   alias Pipehat.Shared.TerminalText
 
   @mark "▔"
-  # The columns that stay visible before the text, where the line starts later
+  # The most columns that stay visible before the text, where the line starts later
   @context_width 10
 
   @doc "The part of the raw line that holds the cursor, and the line of marks under it."
@@ -22,7 +22,8 @@ defmodule Pipehat.Features.BrowseMessage.RawLine do
     start = TerminalText.width(TerminalText.printable(before))
     # An empty field takes one mark
     text_width = max(TerminalText.width(TerminalText.printable(text)), 1)
-    hidden_width = if start + text_width > width, do: max(start - @context_width, 0), else: 0
+    context_width = min(@context_width, div(width, 2))
+    hidden_width = if start + text_width > width, do: max(start - context_width, 0), else: 0
     visible_start = start - hidden_width
 
     [

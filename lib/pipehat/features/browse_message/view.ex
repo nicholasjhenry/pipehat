@@ -21,7 +21,8 @@ defmodule Pipehat.Features.BrowseMessage.View do
       :io.setopts(:standard_io, encoding: :unicode)
 
       # Ctrl+C would stop the Erlang system at once, and leave the terminal as the browser
-      # drew it. It now comes as a key. Raw mode starts first, because it sets the terminal
+      # drew it. It now comes as a key, on which
+      # Breeze stops. Raw mode starts first, because it sets the terminal
       # again, and Breeze leaves it as it is where it is on.
       :shell.start_interactive({:noshell, :raw})
       set_terminal("-isig")
@@ -68,8 +69,6 @@ defmodule Pipehat.Features.BrowseMessage.View do
   end
 
   @impl true
-  def handle_event(:input, %{"key" => "c", "ctrlKey" => true}, term), do: {:stop, term}
-
   def handle_event(:input, %{"key" => key} = event, term) do
     browser = Browser.clear_notice(term.assigns.browser)
     control? = event["ctrlKey"] == true

@@ -15,6 +15,9 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
   # The message, two rules, the raw line, its marker, and the keys
   @fixed_height 6
 
+  @search_keys "   Enter find   Esc cancel"
+  @minimum_term_width 10
+
   @spec lines(Browser.t(), width :: pos_integer(), height :: pos_integer()) :: [String.t()]
   def lines(browser, width, height) do
     panel_height = max(height - @fixed_height, 1)
@@ -23,7 +26,7 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
     lines =
       [title(browser)] ++
         panels(browser, width, panel_height) ++
-        [rule] ++ RawLine.lines(browser, width) ++ [rule, keys(browser)]
+        [rule] ++ RawLine.lines(browser, width) ++ [rule, keys(browser, width)]
 
     lines |> Enum.take(height) |> Enum.map(&fit(&1, width))
   end
@@ -104,7 +107,10 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
     if length(lines) > height, do: Enum.take(lines, height - 1) ++ ["… more"], else: lines
   end
 
-  defp heading(parts), do: parts |> Enum.reject(&is_nil/1) |> Enum.join(" · ")
+  # The data type of an observation is text of the message
+  defp heading(parts) do
+    parts |> Enum.reject(&is_nil/1) |> Enum.join(" · ") |> TerminalText.printable()
+  end
 
   defp value_lines(:empty, _width), do: ["(empty)"]
 
@@ -117,15 +123,21 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
 
   defp description_lines(_value), do: []
 
-  defp keys(%Browser{state: {:searching, term}}) do
-    TerminalText.printable("/#{term}   Enter find   Esc cancel")
+  # The end of a long term stays visible, where the user types
+  defp keys(%Browser{state: {:searching, term}}, width) do
+    term = TerminalText.printable(term)
+    term_width = max(width - TerminalText.width("/" <> @search_keys), @minimum_term_width)
+    hidden_width = max(TerminalText.width(term) - term_width, 0)
+
+    "/" <> TerminalText.drop(term, hidden_width) <> @search_keys
   end
 
-  defp keys(%Browser{notice: nil} = browser) do
+  defp keys(%Browser{notice: nil} = browser, _width) do
     "#{browser.cursor.path}   ←→ field   ↑↓ segment   / search   n next   y copy path   q quit"
   end
 
-  defp keys(browser), do: TerminalText.printable("#{browser.cursor.path}   #{browser.notice}")
+  defp keys(browser, _width),
+    do: TerminalText.printable("#{browser.cursor.path}   #{browser.notice}")
 
   defp fit(line, width), do: TerminalText.truncate(line, width)
 end

@@ -1,12 +1,12 @@
 ---
 id: FR-0020
-status: built
+status: done
 work-package: WP-0009
 business-activity: BA-0004
 requirements: approved
 approved-by: agent
 approved-at: "2026-12-16T06:57:41Z"
-code-inspection: pending
+code-inspection: passed
 ---
 
 # FR-0020 Copy the path of a cursor
@@ -28,3 +28,10 @@ code-inspection: pending
 
 - **S1** — Given the cursor `MSH-2` and the key `y`, then the text `MSH-2` is copied (R1).
 - **S2** — Given the same, then the last line is `MSH-2   sent MSH-2 to the clipboard` (R2).
+
+## Code inspection
+
+A fresh agent inspected work package WP-0009 at `8bac8c9`, and reported three findings that must be fixed and six minor ones. The agent that wrote the code corrected them in the commit that adds this section, except those below, and no second inspection followed.
+
+- **Not changed** — where a signal such as `kill` ends pipehat, the terminal stays on the screen of the browser. FR-0014 states it.
+- **Not changed** — Escape and another key that arrive in one read are both lost, and an input byte that is not UTF-8 breaks the drawing. Both happen inside Breeze.

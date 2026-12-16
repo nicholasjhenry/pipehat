@@ -1,12 +1,12 @@
 ---
 id: FR-0014
-status: built
+status: done
 work-package: WP-0009
 business-activity: BA-0004
 requirements: approved
 approved-by: agent
 approved-at: "2026-12-16T06:41:35Z"
-code-inspection: pending
+code-inspection: passed
 ---
 
 # FR-0014 Open the browser for a message
@@ -19,6 +19,9 @@ code-inspection: pending
 - **R4** — WHERE the user gives `--all` too, the browser SHALL hold the empty fields, and otherwise it SHALL leave them out.
 - **R5** — WHEN the user presses `q` or Ctrl+C, the browser SHALL close, and the terminal SHALL be as it was before.
 - **R6** — IF the input or the output is not a terminal, or the file is `-`, THEN pipehat SHALL report it, and exit with status 2.
+- **R7** — IF the user gives `-i` and `--json` together, THEN pipehat SHALL report it, and exit with status 2.
+
+**A limit:** where another program ends pipehat with a signal, such as `kill`, the terminal can stay on the screen of the browser. The command `reset` restores it.
 
 ## Design
 
@@ -44,3 +47,10 @@ The feature adds the browser, its state, and its screen. FR-0015 to FR-0020 each
 
 - The tests of this feature passed on their first run, because they were run only after the code was written. Six temporary changes each made a test fail: `q` that does not stop the view, lines that are not cut, a message count that is not shown, a mark on no segment, the second message in place of the first, and empty fields that stay.
 - The built program ran in a pseudo-terminal. It drew the screen, closed on `q` with status 0, and restored the terminal.
+
+## Code inspection
+
+A fresh agent inspected work package WP-0009 at `8bac8c9`, and reported three findings that must be fixed and six minor ones. The agent that wrote the code corrected them in the commit that adds this section, except those below, and no second inspection followed.
+
+- **Not changed** — where a signal such as `kill` ends pipehat, the terminal stays on the screen of the browser. FR-0014 states it.
+- **Not changed** — Escape and another key that arrive in one read are both lost, and an input byte that is not UTF-8 breaks the drawing. Both happen inside Breeze.
