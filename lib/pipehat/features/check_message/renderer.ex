@@ -2,6 +2,7 @@ defmodule Pipehat.Features.CheckMessage.Renderer do
   @moduledoc "Writes the conformance issues of messages as text, with a line for each one."
 
   alias Pipehat.Features.CheckMessage.MessageCheck
+  alias Pipehat.Shared.Conformance
   alias Pipehat.Shared.ConformanceIssue
   alias Pipehat.Shared.LabelledView
   alias Pipehat.Shared.LabelledView.LabelledField
@@ -17,14 +18,33 @@ defmodule Pipehat.Features.CheckMessage.Renderer do
     end
   end
 
-  @doc "States each version that a message was checked against and does not declare."
+  @doc """
+  States each version that a message was checked against and does not declare, and each
+  message that was checked for codes only.
+  """
   @spec render_versions([MessageCheck.t(), ...]) :: [String.t()]
   def render_versions(checks) do
-    for %MessageCheck{view: %LabelledView{selection: selection} = view} = check <- checks,
-        selection != :exact do
-      declared_version = TerminalText.printable(view.header.version || "no version")
+    Enum.flat_map(checks, &(substituted_version(&1) ++ codes_only(&1)))
+  end
 
-      "message #{check.number} declares #{version(declared_version)}, and is checked as #{view.version}."
+  defp substituted_version(%MessageCheck{view: %LabelledView{selection: :exact}}), do: []
+
+  defp substituted_version(%MessageCheck{view: view, number: number}) do
+    declared_version = TerminalText.printable(view.header.version || "no version")
+
+    [
+      "message #{number} declares #{version(declared_version)}, and is checked as #{view.version}."
+    ]
+  end
+
+  defp codes_only(%MessageCheck{view: view, number: number}) do
+    if Conformance.codes_only?(view.version) do
+      [
+        "message #{number} is checked for codes only, because the lengths and the required " <>
+          "fields that pipehat holds for version #{view.version} are not reliable."
+      ]
+    else
+      []
     end
   end
 

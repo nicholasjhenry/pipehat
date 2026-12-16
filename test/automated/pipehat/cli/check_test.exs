@@ -22,7 +22,15 @@ defmodule Pipehat.CLI.CheckTest do
          "PID-3[2]  Patient Identifier List: has 251 characters, and the maximum is 250\n"},
         {"several issues", "PID|12345||||DOE",
          "PID-1  Set ID - PID: has 5 characters, and the maximum is 4\n" <>
-           "PID-3  Patient Identifier List: is required, and is empty\n"}
+           "PID-3  Patient Identifier List: is required, and is empty\n"},
+        {"null code beside other components",
+         "PID|1||5||DOE|||\"\"^#{String.duplicate("X", 250)}",
+         "PID-8  Administrative Sex: has 253 characters, and the maximum is 1\n"},
+        {"required field that holds later repetition only", "PID|1||~5||DOE|||Q",
+         "PID-8  Administrative Sex: Q is not in table 0001\n"},
+        {"value of wide characters that is too long",
+         "PID|1||5||DOE|||||||\u00e9\u00e9\u00e9\u00e9\u00e9",
+         "PID-12  County Code: has 5 characters, and the maximum is 4\n"}
       ] do
     describe "checking message with #{condition}" do
       setup do
@@ -53,6 +61,18 @@ defmodule Pipehat.CLI.CheckTest do
         {"code of a local coding system", "PID|1||5||DOE|||||9^X^L"},
         {"code of a table with no values", "PID|1||5||DOE||||||||||EN"},
         {"HL7 null", "PID|1||\"\"||DOE|||\"\""},
+        {"name that holds the name of a table value", "PID|1||5||DOE^JANE^Q"},
+        {"empty code before a text", "PID|1||5||DOE|||||^X"},
+        {"code with an empty coding system", "PID|1||5||DOE|||||2106-3^X^"},
+        {"code that is longer than the field", "OBX|1|CWE|1||1||||||F"},
+        {"coded element as type of observation", "OBX|1|CE|1||1||||||F"},
+        {"time stamp as type of observation", "OBX|1|TS|1||1||||||F"},
+        {"rank of a later diagnosis", "DG1|1||1|||W|||||||||3"},
+        {"interval of a schedule", "TQ1|1||Q6H"},
+        {"conjunction of a schedule", "TQ1|1|||||||||||A"},
+        {"state in an accident", "ACC||||CA"},
+        {"value of wide characters at the maximum",
+         "PID|1||5||DOE|||||||\u00e9\u00e9\u00e9\u00e9"},
         {"segment that is not in the dictionary", "ZPI|#{String.duplicate("Z", 500)}"}
       ] do
     describe "checking message with #{condition}" do
