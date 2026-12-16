@@ -8,7 +8,7 @@ defmodule Pipehat.CLI.ViewHeaderTest do
   for {condition, msh, expected_header} <- [
         {"each value",
          "MSH|^~\\&|EPIC^1.2^ISO|GENERAL|LAB|GENERAL|20261215143000||ADT^A01^ADT_A01|MSG00001|P|2.5.1",
-         "ADT^A01  Admit/visit notification   v2.5.1 · EPIC → LAB · 20261215143000 · MSG00001"},
+         "ADT^A01  Admit/visit notification   v2.5.1 · EPIC → LAB · 2026-12-15 14:30 · MSG00001"},
         {"message code alone", "MSH|^~\\&|EPIC||LAB||||ACK|MSG00001|P|2.5.1",
          "ACK  General acknowledgment message   v2.5.1 · EPIC → LAB · MSG00001"},
         {"trigger event that only the code describes",
@@ -18,6 +18,8 @@ defmodule Pipehat.CLI.ViewHeaderTest do
          "ZZZ^Z01   v2.5.1 · EPIC → LAB · MSG00001"},
         {"no receiving application", "MSH|^~\\&|EPIC||||||ZZZ^Z01|MSG00001|P|2.5.1",
          "ZZZ^Z01   v2.5.1 · EPIC → ? · MSG00001"},
+        {"time that is not valid", "MSH|^~\\&|||||noon||ZZZ^Z01||P|2.5.1",
+         "ZZZ^Z01   v2.5.1 · noon"},
         {"no application", "MSH|^~\\&|||||||ZZZ^Z01||P|2.5.1", "ZZZ^Z01   v2.5.1"},
         {"version that has no dictionary", "MSH|^~\\&|||||||ZZZ^Z01||P|2.8",
          "ZZZ^Z01   v2.8, with the names of v2.7.1"},

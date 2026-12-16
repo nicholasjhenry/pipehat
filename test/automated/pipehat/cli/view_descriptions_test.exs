@@ -8,6 +8,11 @@ defmodule Pipehat.CLI.ViewDescriptionsTest do
   for {condition, segment, expected_line} <- [
         {"code of a table", "PID|1|||||||F", "8     Administrative Sex  F  (Female)"},
         {"code with other components", "PV1|1|I^X", "2     Patient Class     I^X  (Inpatient)"},
+        {"timestamp", "PID|1||||||19800101", "7     Date/Time of Birth  19800101  (1980-01-01)"},
+        {"timestamp that is not valid", "PID|1||||||unknown",
+         "7     Date/Time of Birth  unknown"},
+        {"time in observation", "OBX||TM|||1430", "5     Observation Value  1430  (14:30)"},
+        {"number in observation", "OBX||NM|||1430", "5     Observation Value  1430"},
         {"code that the table does not hold", "PID|1|||||||Q", "8     Administrative Sex  Q"},
         {"code of a table with no values", "PID|1||||||||||||||EN", "15     Primary Language  EN"}
       ] do

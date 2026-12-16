@@ -55,11 +55,17 @@ defmodule Pipehat.Shared.LabelledView do
       for position <- 1..last_position//1,
           {repetition, value} <- repetitions(segment[position]) do
         definition = field_definitions[position]
+        data_type_code = data_type_code(segment, definition)
 
         %LabelledField{
           path: HL7.Path.new(field_path(path, position, repetition)),
           definition: definition,
-          value: field_value(value, separators, &Description.describe(&1, definition, dictionary))
+          value:
+            field_value(
+              value,
+              separators,
+              &Description.describe(&1, definition, data_type_code, dictionary)
+            )
         }
       end
 
@@ -70,6 +76,14 @@ defmodule Pipehat.Shared.LabelledView do
       fields: fields
     }
   end
+
+  # OBX-2 declares the data type of OBX-5
+  defp data_type_code(_segment, nil), do: nil
+
+  defp data_type_code(%{0 => "OBX", 2 => data_type_code}, %{data_type_code: "VARIES"}),
+    do: data_type_code
+
+  defp data_type_code(_segment, definition), do: definition.data_type_code
 
   defp field_path(path, position, 1), do: "#{path}-#{position}"
   defp field_path(path, position, repetition), do: "#{path}-#{position}[#{repetition}]"

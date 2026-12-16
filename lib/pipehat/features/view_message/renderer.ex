@@ -1,6 +1,7 @@
 defmodule Pipehat.Features.ViewMessage.Renderer do
   @moduledoc "Writes a labelled view as text for a terminal."
 
+  alias Pipehat.Shared.HumanisedTime
   alias Pipehat.Shared.LabelledView
   alias Pipehat.Shared.LabelledView.LabelledField
   alias Pipehat.Shared.LabelledView.PresentField
@@ -27,7 +28,7 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
     type = join([header.message_type, header.description], "  ")
 
     details =
-      join([version(view), applications(header), header.time, header.control_id], " · ")
+      join([version(view), applications(header), time(header), header.control_id], " · ")
 
     [TerminalText.printable("#{type}   #{details}"), "\n"]
   end
@@ -41,6 +42,9 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
   defp version(%LabelledView{selection: :default, header: header, version: version}) do
     "#{header.version || "no version"}, with the names of v#{version}"
   end
+
+  defp time(%{time: nil}), do: nil
+  defp time(%{time: time}), do: HumanisedTime.format(time, :timestamp) || time
 
   defp applications(%{sending_application: nil, receiving_application: nil}), do: nil
 

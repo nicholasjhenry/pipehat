@@ -4,13 +4,24 @@ defmodule Pipehat.Shared.LabelledView.Description do
   alias Pipehat.Shared.Dictionary
   alias Pipehat.Shared.Dictionary.FieldDefinition
   alias Pipehat.Shared.ElementText
+  alias Pipehat.Shared.HumanisedTime
 
-  @doc "The description of the code in a value, or `nil`."
-  @spec describe(String.t() | map(), FieldDefinition.t() | nil, Dictionary.t()) ::
+  @time_kinds %{"DT" => :timestamp, "TS" => :timestamp, "DTM" => :timestamp, "TM" => :time}
+
+  @doc """
+  The description of the code or the time in a value, or `nil`. The data type is the one
+  of the value, which a segment can declare itself.
+  """
+  @spec describe(String.t() | map(), FieldDefinition.t() | nil, String.t() | nil, Dictionary.t()) ::
           String.t() | nil
-  def describe(_element, nil, _dictionary), do: nil
+  def describe(_element, nil, _data_type_code, _dictionary), do: nil
 
-  def describe(element, definition, dictionary) do
+  def describe(element, _definition, data_type_code, _dictionary)
+      when is_map_key(@time_kinds, data_type_code) do
+    element |> ElementText.first_part() |> HumanisedTime.format(@time_kinds[data_type_code])
+  end
+
+  def describe(element, definition, _data_type_code, dictionary) do
     with number when is_integer(number) <- table_number(element, definition, dictionary),
          {:ok, table} <- Map.fetch(dictionary.tables, number) do
       table.coded_values[ElementText.first_part(element)]
