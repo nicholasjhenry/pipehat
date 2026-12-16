@@ -7,6 +7,7 @@ defmodule Pipehat.CLI do
   alias Pipehat.CLI.Environment
   alias Pipehat.CLI.Result
   alias Pipehat.Features.ExplainField
+  alias Pipehat.Features.GetValue
   alias Pipehat.Shared.Dictionary
   alias Pipehat.Shared.FieldPath
   alias Pipehat.Shared.MessageReader
@@ -14,6 +15,7 @@ defmodule Pipehat.CLI do
   @usage """
   Usage:
     pipehat FILE
+    pipehat get PATH FILE
     pipehat explain PATH [FILE] [--hl7-version VERSION]
 
   A path is written as PID-3[2].1, and FILE can be - for the standard input.
@@ -47,6 +49,19 @@ defmodule Pipehat.CLI do
     end
   end
 
+  def run(["get" | arguments], environment) do
+    with {:ok, _options, positional} <- parse(arguments, []),
+         {:ok, path_text, file} <- path_and_file(positional),
+         {:ok, path} <- parse_path(path_text),
+         {:ok, messages} <- read_messages(file, environment) do
+      values = Enum.flat_map(messages, &GetValue.Query.values(&1, path))
+
+      %Result{output: Enum.map(values, &[&1, "\n"])}
+    else
+      {:error, reason} -> failure(reason)
+    end
+  end
+
   def run(arguments, environment) do
     with {:ok, _options, positional} <- parse(arguments, []),
          {:ok, file} <- file(positional),
@@ -66,6 +81,9 @@ defmodule Pipehat.CLI do
 
   defp file([file]), do: {:ok, file}
   defp file(_positional), do: {:error, :usage}
+
+  defp path_and_file([path, file]), do: {:ok, path, file}
+  defp path_and_file(_positional), do: {:error, :usage}
 
   defp path_and_optional_file([path]), do: {:ok, path, nil}
   defp path_and_optional_file([path, file]), do: {:ok, path, file}
