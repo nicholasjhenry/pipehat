@@ -111,7 +111,15 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
 
   defp description_lines(_value), do: []
 
-  defp keys(browser), do: "#{browser.cursor.path}   ←→ field   ↑↓ segment   q quit"
+  defp keys(%Browser{state: {:searching, term}}) do
+    TerminalText.printable("/#{term}   Enter find   Esc cancel")
+  end
+
+  defp keys(%Browser{notice: nil} = browser) do
+    "#{browser.cursor.path}   ←→ field   ↑↓ segment   / search   n next   q quit"
+  end
+
+  defp keys(browser), do: TerminalText.printable("#{browser.cursor.path}   #{browser.notice}")
 
   defp fit(line, width), do: TerminalText.truncate(line, width)
 end

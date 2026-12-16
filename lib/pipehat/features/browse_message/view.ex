@@ -63,10 +63,19 @@ defmodule Pipehat.Features.BrowseMessage.View do
 
   @impl true
   def handle_event(:input, %{"key" => "c", "ctrlKey" => true}, term), do: {:stop, term}
-  def handle_event(:input, %{"key" => "q"}, term), do: {:stop, term}
 
-  def handle_event(:input, %{"key" => key}, term),
-    do: {:noreply, assign(term, browser: press(term.assigns.browser, key))}
+  def handle_event(:input, %{"key" => key} = event, term) do
+    browser = Browser.clear_notice(term.assigns.browser)
+    control? = event["ctrlKey"] == true
+
+    case {browser.state, key} do
+      # A letter with the control key is no text. Some terminals send Backspace with it.
+      {_state, key} when control? and key != "Backspace" -> {:noreply, term}
+      {:browsing, "q"} -> {:stop, term}
+      {:browsing, key} -> {:noreply, assign(term, browser: press(browser, key))}
+      {_searching, key} -> {:noreply, assign(term, browser: press_in_search(browser, key))}
+    end
+  end
 
   def handle_event(_event, _payload, term), do: {:noreply, term}
 
@@ -74,5 +83,17 @@ defmodule Pipehat.Features.BrowseMessage.View do
   defp press(browser, "ArrowUp"), do: Browser.move_to_segment(browser, :previous)
   defp press(browser, "ArrowRight"), do: Browser.move_to_field(browser, :next)
   defp press(browser, "ArrowLeft"), do: Browser.move_to_field(browser, :previous)
+  defp press(browser, "/"), do: Browser.start_search(browser)
+  defp press(browser, "n"), do: Browser.repeat_search(browser)
   defp press(browser, _key), do: browser
+
+  defp press_in_search(browser, "Enter"), do: Browser.finish_search(browser)
+  defp press_in_search(browser, "Escape"), do: Browser.cancel_search(browser)
+  # A terminal sends the one or the other for the Backspace key
+  defp press_in_search(browser, key) when key in ["Backspace", "\d"], do: Browser.erase(browser)
+
+  defp press_in_search(browser, key) do
+    # Any other key with a name, such as ArrowUp, is longer than one character
+    if String.length(key) == 1, do: Browser.type(browser, key), else: browser
+  end
 end

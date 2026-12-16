@@ -68,7 +68,11 @@ defmodule Pipehat.Features.BrowseMessage.ViewTest do
         {["ArrowDown"], "EVN-1"},
         {["ArrowDown", "ArrowDown", "ArrowUp"], "EVN-1"},
         {["ArrowRight"], "MSH-2"},
-        {["ArrowRight", "ArrowRight", "ArrowLeft"], "MSH-2"}
+        {["ArrowRight", "ArrowRight", "ArrowLeft"], "MSH-2"},
+        {["/", "D", "O", "E", "Enter"], "PID-5"},
+        {["/", "D", "O", "E", "Escape"], "MSH-1"},
+        {["/", "G", "E", "N", "Enter", "n"], "MSH-6"},
+        {["/", "Z", "Enter", "ArrowRight"], "MSH-2"}
       ] do
     describe "pressing #{Enum.join(keys, ", ")}" do
       setup do
@@ -85,6 +89,41 @@ defmodule Pipehat.Features.BrowseMessage.ViewTest do
         expected_path = unquote(expected_path)
 
         assert List.last(lines) =~ ~r/^#{Regex.escape(expected_path)} /
+      end
+    end
+  end
+
+  for {condition, keys, expected_line} <- [
+        {"search that is typed", ["/", "D", "q", "n"], "/Dqn   Enter find   Esc cancel"},
+        {"search with a space", ["/", "D", " ", "E"], "/D E   Enter find   Esc cancel"},
+        {"character that is deleted", ["/", "D", "O", "Backspace"],
+         "/D   Enter find   Esc cancel"},
+        {"character that a terminal deletes", ["/", "D", "\d"], "/   Enter find   Esc cancel"},
+        {"character that a terminal deletes with control",
+         ["/", "D", Macro.escape(%{"key" => "Backspace", "ctrlKey" => true})],
+         "/   Enter find   Esc cancel"},
+        {"control key in a search", ["/", "D", Macro.escape(%{"key" => "a", "ctrlKey" => true})],
+         "/D   Enter find   Esc cancel"},
+        {"another key in a search", ["/", "D", "ArrowDown"], "/D   Enter find   Esc cancel"},
+        {"search that finds nothing", ["/", "Z", "Z", "Enter"], "MSH-1   no match for ZZ"},
+        {"repeated search that finds nothing", ["/", "Z", "Enter", "ArrowRight", "n"],
+         "MSH-2   no match for Z"}
+      ] do
+    describe "displaying #{condition}" do
+      setup do
+        control_browser = Controls.Browser.example()
+        session = Breeze.Test.start!(View, size: {80, 20}, start_opts: [browser: control_browser])
+        on_exit(fn -> Breeze.Test.stop(session) end)
+
+        Enum.each(unquote(keys), &Breeze.Test.input(session, &1))
+
+        %{lines: session |> Breeze.Test.render_text!() |> String.split("\n")}
+      end
+
+      test "is the last line", %{lines: lines} do
+        expected_line = unquote(expected_line)
+
+        assert lines |> List.last() |> String.trim_trailing() == expected_line
       end
     end
   end
