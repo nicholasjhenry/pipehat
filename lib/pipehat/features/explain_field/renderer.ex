@@ -2,6 +2,7 @@ defmodule Pipehat.Features.ExplainField.Renderer do
   @moduledoc "Writes an explanation as text."
 
   alias Pipehat.Features.ExplainField.Explanation
+  alias Pipehat.Shared.Dictionary.DataType
   alias Pipehat.Shared.Dictionary.FieldDefinition
 
   @label_width 16
@@ -17,8 +18,31 @@ defmodule Pipehat.Features.ExplainField.Renderer do
       line("Version", version(explanation)),
       line("Required", if(definition.required?, do: "yes", else: "no")),
       repetitions(definition),
-      line("Maximum length", limit(definition.maximum_length))
+      line("Maximum length", limit(definition.maximum_length)),
+      data_type(explanation),
+      components(explanation.data_type)
     ]
+  end
+
+  defp data_type(%Explanation{data_type: data_type}) do
+    line("Data type", [data_type.code, "  ", data_type.name])
+  end
+
+  defp components(%DataType{component_definitions: none}) when none == %{}, do: []
+
+  defp components(%DataType{component_definitions: component_definitions}) do
+    definitions = component_definitions |> Map.values() |> Enum.sort_by(& &1.position)
+    name_width = definitions |> Enum.map(&String.length(&1.name)) |> Enum.max()
+
+    rows =
+      for definition <- definitions do
+        position = definition.position |> Integer.to_string() |> String.pad_leading(6)
+        name = String.pad_trailing(definition.name, name_width)
+
+        [position, "  ", name, "  ", definition.data_type_code, "\n"]
+      end
+
+    ["\n  Components\n", rows]
   end
 
   defp version(%Explanation{selection: :exact, version: version}), do: version

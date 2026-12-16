@@ -15,7 +15,8 @@ defmodule Pipehat.Features.ExplainField.Query do
            version: dictionary.version,
            selection: selection,
            segment_definition: Map.fetch!(dictionary.segment_definitions, path.segment),
-           definition: definition
+           definition: definition,
+           data_type: Map.fetch!(dictionary.data_types, definition.data_type_code)
          }}
 
       :error ->
