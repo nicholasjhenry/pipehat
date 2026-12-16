@@ -10,7 +10,7 @@ defmodule Pipehat.CLI.JSONTest do
       control_text =
         Controls.Message.segments([
           "MSH|^~\\&|EPIC||LAB||20261215143000||ADT^A01|MSG00001|P|2.8",
-          "PID|1||12345^^^HOSP&1.2~99887||DOE|||F",
+          "PID|1||12345^^^HOSP&1.2^~99887||DOE|||F",
           "ZPI|some \"value\""
         ])
 
@@ -58,8 +58,8 @@ defmodule Pipehat.CLI.JSONTest do
       expected_field = %{
         "path" => "PID-3",
         "name" => "Patient Identifier List",
-        "value" => "12345^^^HOSP&1.2",
-        "components" => ["12345", nil, nil, ["HOSP", "1.2"]],
+        "value" => "12345^^^HOSP&1.2^",
+        "components" => ["12345", nil, nil, ["HOSP", "1.2"], nil],
         "description" => nil
       }
 

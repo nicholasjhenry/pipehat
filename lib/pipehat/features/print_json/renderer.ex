@@ -50,5 +50,6 @@ defmodule Pipehat.Features.PrintJSON.Renderer do
     Enum.map(1..last_position, &parts(elements[&1]))
   end
 
+  defp parts(""), do: nil
   defp parts(text_or_nil), do: text_or_nil
 end
