@@ -16,14 +16,15 @@ defmodule Pipehat.Shared.LabelledView do
   alias Pipehat.Shared.LabelledView.PresentField
   alias Pipehat.Shared.NumberedSegments
 
-  @enforce_keys [:header, :selection, :version, :segments]
-  defstruct [:header, :selection, :version, :segments]
+  @enforce_keys [:header, :selection, :version, :separators, :segments]
+  defstruct [:header, :selection, :version, :separators, :segments]
 
   @typedoc "`version` is the version of the dictionary that names the fields."
   @type t :: %__MODULE__{
           header: Header.t(),
           selection: Dictionary.selection(),
           version: String.t(),
+          separators: HL7.Separators.t(),
           segments: [LabelledSegment.t()]
         }
 
@@ -41,6 +42,7 @@ defmodule Pipehat.Shared.LabelledView do
       header: Header.build(message, dictionary),
       selection: selection,
       version: dictionary.version,
+      separators: separators,
       segments: segments
     }
   end
@@ -71,6 +73,7 @@ defmodule Pipehat.Shared.LabelledView do
         %LabelledField{
           path: field_path(path, position, repetition),
           definition: definition,
+          data_type_code: data_type_code,
           value:
             field_value(
               value,
@@ -96,14 +99,22 @@ defmodule Pipehat.Shared.LabelledView do
 
   defp data_type_code(_segment, definition), do: definition.data_type_code
 
-  # HL7.Path.new/1 parses text, which takes most of the time of a large message
+  # HL7.Path.new/1 parses text, which takes most of the time of a large message. This
+  # gives the same path.
   defp field_path(segment_path, position, repetition) do
     suffix = if repetition == 1, do: "", else: "[#{repetition}]"
+
+    # elixir_hl7 counts the repetitions from 0 here, and leaves them out of a plain path
+    indices =
+      if segment_path.segment_number == 1 and repetition == 1,
+        do: [position],
+        else: [position, repetition - 1]
 
     %{
       segment_path
       | field: position,
         repetition: repetition,
+        data: {segment_path.segment, indices},
         path: "#{segment_path.path}-#{position}#{suffix}"
     }
   end

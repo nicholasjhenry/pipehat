@@ -6,17 +6,22 @@ defmodule Pipehat.Features.BrowseMessage.Browser do
   holds no field.
   """
 
+  alias Pipehat.Shared.Dictionary
+  alias Pipehat.Shared.ElementText
   alias Pipehat.Shared.LabelledView
   alias Pipehat.Shared.LabelledView.LabelledField
   alias Pipehat.Shared.LabelledView.LabelledSegment
+  alias Pipehat.Shared.LabelledView.PresentField
 
-  @enforce_keys [:view, :cursor, :message_count]
-  defstruct [:view, :cursor, :message_count]
+  @enforce_keys [:view, :dictionary, :cursor, :message_count, :all_fields?]
+  defstruct [:view, :dictionary, :cursor, :message_count, :all_fields?]
 
   @type t :: %__MODULE__{
           view: LabelledView.t(),
+          dictionary: Dictionary.t(),
           cursor: HL7.Path.t(),
-          message_count: pos_integer()
+          message_count: pos_integer(),
+          all_fields?: boolean()
         }
 
   @doc """
@@ -27,7 +32,15 @@ defmodule Pipehat.Features.BrowseMessage.Browser do
   def open(view, message_count, all_fields?) do
     view = if all_fields?, do: view, else: LabelledView.hide_empty_fields(view)
 
-    %__MODULE__{view: view, cursor: entry_path(hd(view.segments)), message_count: message_count}
+    {:exact, dictionary} = Dictionary.select_version(view.version)
+
+    %__MODULE__{
+      view: view,
+      dictionary: dictionary,
+      cursor: entry_path(hd(view.segments)),
+      message_count: message_count,
+      all_fields?: all_fields?
+    }
   end
 
   @typedoc "Where a move goes to from the cursor, in the order of the message."
@@ -56,10 +69,46 @@ defmodule Pipehat.Features.BrowseMessage.Browser do
     Enum.find(browser.view.segments, &same_segment?(&1.path, browser.cursor))
   end
 
+  @doc """
+  The components of the field under the cursor, as position, name, and text. The empty
+  ones are left out, unless the browser shows all fields. The list is empty where the data
+  type has no components.
+  """
+  @spec current_components(t()) :: [{pos_integer(), name :: String.t() | nil, text :: String.t()}]
+  def current_components(browser) do
+    field = current_field(browser)
+    definitions = component_definitions(browser.dictionary, field.data_type_code)
+    elements = elements(field.value)
+
+    if definitions == %{} and not is_map_key(elements, 2) do
+      []
+    else
+      for position <- 1..Enum.max([1 | Map.keys(definitions) ++ Map.keys(elements)]),
+          text = ElementText.write(elements[position], :component, browser.view.separators),
+          text != "" or (browser.all_fields? and is_map_key(definitions, position)) do
+        {position, name(definitions[position]), text}
+      end
+    end
+  end
+
+  defp component_definitions(dictionary, data_type_code) do
+    case dictionary.data_types do
+      %{^data_type_code => data_type} -> data_type.component_definitions
+      _unknown_data_type -> %{}
+    end
+  end
+
+  defp elements(:empty), do: %{}
+  defp elements(%PresentField{element: element}) when is_map(element), do: element
+  defp elements(%PresentField{element: element}), do: %{1 => element}
+
+  defp name(nil), do: nil
+  defp name(definition), do: definition.name
+
   @doc "The field under the cursor, or `nil` where the cursor is on a segment."
   @spec current_field(t()) :: LabelledField.t() | nil
   def current_field(browser) do
-    Enum.find(current_segment(browser).fields, &(&1.path == browser.cursor))
+    Enum.find(current_segment(browser).fields, &(&1.path.path == browser.cursor.path))
   end
 
   # Each path that the cursor can be on

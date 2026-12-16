@@ -37,7 +37,7 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
 
   defp panels(browser, width, height) do
     segments = segment_lines(browser, height)
-    field = field_lines(browser, width - @segment_column_width)
+    field = browser |> field_lines(width - @segment_column_width) |> limit(height)
 
     for row <- 0..(height - 1) do
       segment = Enum.at(segments, row, "")
@@ -68,23 +68,47 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
         [heading([segment.path.path, segment.name]), "", "This segment holds no value."]
 
       field ->
-        [heading([field.path.path, LabelledField.name(field), data_type_code(field)]), ""] ++
-          value_lines(field.value, width)
+        [heading([field.path.path, LabelledField.name(field), field.data_type_code]), ""] ++
+          content_lines(field, Browser.current_components(browser), width)
     end
+  end
+
+  defp content_lines(field, [], width), do: value_lines(field.value, width)
+
+  defp content_lines(field, components, _width) do
+    description = description_lines(field.value)
+
+    component_lines(components) ++ if(description == [], do: [], else: ["" | description])
+  end
+
+  defp component_lines(components) do
+    positions = for {position, _name, _text} <- components, do: ".#{position}"
+    names = for {_position, name, _text} <- components, do: name || ""
+    position_width = positions |> Enum.map(&String.length/1) |> Enum.max()
+    name_width = names |> Enum.map(&String.length/1) |> Enum.max()
+
+    for {position, name, {_, _, text}} <- Enum.zip([positions, names, components]) do
+      String.pad_trailing(position, position_width) <>
+        "  " <> String.pad_trailing(name, name_width) <> "    " <> TerminalText.printable(text)
+    end
+  end
+
+  defp limit(lines, height) do
+    if length(lines) > height, do: Enum.take(lines, height - 1) ++ ["… more"], else: lines
   end
 
   defp heading(parts), do: parts |> Enum.reject(&is_nil/1) |> Enum.join(" · ")
 
-  defp data_type_code(%LabelledField{definition: nil}), do: nil
-  defp data_type_code(%LabelledField{definition: definition}), do: definition.data_type_code
-
   defp value_lines(:empty, _width), do: ["(empty)"]
 
   defp value_lines(%PresentField{} = value, width) do
-    description = if value.description, do: ["(#{value.description})"], else: []
-
-    TerminalText.wrap(TerminalText.printable(value.text), width) ++ description
+    TerminalText.wrap(TerminalText.printable(value.text), width) ++ description_lines(value)
   end
+
+  defp description_lines(%PresentField{description: description}) when is_binary(description),
+    do: ["(#{description})"]
+
+  defp description_lines(_value), do: []
 
   defp raw_line(browser), do: TerminalText.printable(Browser.current_segment(browser).raw_line)
 

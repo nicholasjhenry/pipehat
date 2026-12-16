@@ -62,4 +62,25 @@ defmodule Pipehat.Shared.LabelledView.FieldsTest do
       end
     end
   end
+
+  for path <- ["PID-3", "PID-3[2]", "PID[2]-1", "PID[2]-3[2]"] do
+    describe "labelling field #{path}" do
+      setup do
+        control_message =
+          HL7.new!(
+            Controls.Message.segments(["MSH|^~\\&|||||||ADT^A01", "PID|1||5~6", "PID|2||7~8"])
+          )
+
+        view = LabelledView.build(control_message, Dictionary.select_version("2.5.1"))
+
+        %{paths: for(segment <- view.segments, field <- segment.fields, do: field.path)}
+      end
+
+      test "holds the path that elixir_hl7 reads from its text", %{paths: paths} do
+        expected_path = HL7.Path.new(unquote(path))
+
+        assert expected_path in paths
+      end
+    end
+  end
 end
