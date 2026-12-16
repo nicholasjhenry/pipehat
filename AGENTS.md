@@ -20,6 +20,7 @@ Pipehat is a viewer for HL7 messages on the command line, written in Elixir with
 Decisions
 
 - @method/rules/the-engineer-decides-dependencies-architecture-and-tooling.md
+- @method/rules/a-draft-for-review-is-written-to-drafts-and-is-never-committed.md
 
 Work
 
