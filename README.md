@@ -12,3 +12,11 @@ mise install
 mise exec -- mix setup
 mise exec -- mix precommit
 ```
+
+## Build
+
+`mix escript.build` writes one executable file, `pipehat`. It needs Erlang on the machine that runs it.
+
+```sh
+MIX_ENV=prod mise exec -- mix escript.build
+```

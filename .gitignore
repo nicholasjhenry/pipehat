@@ -10,6 +10,9 @@
 # Where third-party dependencies like ExDoc output generated docs.
 /doc/
 
+# The executable that "mix escript.build" writes.
+/pipehat
+
 # Temporary files, for example, from tests.
 /tmp/
 
