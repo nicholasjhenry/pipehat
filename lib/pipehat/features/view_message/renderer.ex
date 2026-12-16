@@ -58,7 +58,8 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
   defp field(field, name_width) do
     line = [
       String.pad_leading(Integer.to_string(field.path.field), @position_width),
-      String.pad_trailing(repetition(field.path), 5),
+      String.pad_trailing(repetition(field.path), 3),
+      "  ",
       String.pad_trailing(LabelledField.name(field) || "", name_width),
       "  ",
       value(field.value)

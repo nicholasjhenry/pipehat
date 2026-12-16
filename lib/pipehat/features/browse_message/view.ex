@@ -20,8 +20,28 @@ defmodule Pipehat.Features.BrowseMessage.View do
       # The command line sets the terminal to bytes, and the browser draws characters
       :io.setopts(:standard_io, encoding: :unicode)
 
-      Breeze.Server.run(view: __MODULE__, start_opts: [browser: browser])
+      # Ctrl+C would stop the Erlang system at once, and leave the terminal as the browser
+      # drew it. It now comes as a key. Raw mode starts first, because it sets the terminal
+      # again, and Breeze leaves it as it is where it is on.
+      :shell.start_interactive({:noshell, :raw})
+      set_terminal("-isig")
+
+      try do
+        Breeze.Server.run(view: __MODULE__, start_opts: [browser: browser])
+      after
+        set_terminal("isig")
+      end
     end
+  end
+
+  # A process that Erlang starts has no terminal of its own, so stty takes it by its name
+  defp set_terminal(setting) do
+    System.cmd("sh", [
+      "-c",
+      ~s[stty "$0" < "/dev/$(ps -o tty= -p "$1" | tr -d ' ')" 2> /dev/null],
+      setting,
+      System.pid()
+    ])
   end
 
   @impl true
@@ -42,6 +62,7 @@ defmodule Pipehat.Features.BrowseMessage.View do
   end
 
   @impl true
+  def handle_event(:input, %{"key" => "c", "ctrlKey" => true}, term), do: {:stop, term}
   def handle_event(:input, %{"key" => "q"}, term), do: {:stop, term}
   def handle_event(_event, _payload, term), do: {:noreply, term}
 end

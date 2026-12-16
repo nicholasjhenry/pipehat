@@ -6,6 +6,10 @@ defmodule Pipehat.Shared.CodedField do
   alias Pipehat.Shared.Dictionary.Table
   alias Pipehat.Shared.ElementText
 
+  # From version 2.6 on, the dictionary gives some fields of these data types the table of
+  # a later component, such as the type of a name
+  @uncoded_data_types ["XPN", "XON", "CX"]
+
   @doc """
   The table of the code in a value. The table belongs to the field, or to its first
   component where the value holds that component only. A field with no table, or with one
@@ -16,6 +20,10 @@ defmodule Pipehat.Shared.CodedField do
   def fetch_table(element, definition, dictionary) do
     Map.fetch(dictionary.tables, table_number(element, definition, dictionary))
   end
+
+  defp table_number(_element, %FieldDefinition{data_type_code: data_type_code}, _dictionary)
+       when data_type_code in @uncoded_data_types,
+       do: nil
 
   defp table_number(element, %FieldDefinition{table_number: nil} = definition, dictionary) do
     first_component = dictionary.data_types[definition.data_type_code].component_definitions[1]

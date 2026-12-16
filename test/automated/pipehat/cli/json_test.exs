@@ -11,18 +11,50 @@ defmodule Pipehat.CLI.JSONTest do
         Controls.Message.segments([
           "MSH|^~\\&|EPIC||LAB||20261215143000||ADT^A01|MSG00001|P|2.8",
           "PID|1||12345^^^HOSP&1.2^~99887||DOE|||F",
-          "ZPI|some \"value\""
+          "ZPI|some \"value\"",
+          "OBX|1||||A^&^B",
+          "OBX|2||||\u009B31m"
         ])
 
       control_environment = Controls.CLI.Environment.holding(control_text, terminal?: false)
 
       result = CLI.run(["--json", Controls.CLI.Environment.file_name()], control_environment)
 
-      [line, ""] = result.output |> IO.iodata_to_binary() |> String.split("\n")
-      object = JSON.decode!(line)
-      [_header_segment, patient_segment, unknown_segment] = object["segments"]
+      [json_line, ""] = result.output |> IO.iodata_to_binary() |> String.split("\n")
+      object = JSON.decode!(json_line)
+      [_header_segment, patient_segment, unknown_segment | observations] = object["segments"]
 
-      %{object: object, patient_segment: patient_segment, unknown_segment: unknown_segment}
+      %{
+        object: object,
+        patient_segment: patient_segment,
+        unknown_segment: unknown_segment,
+        observations: observations,
+        json: json_line
+      }
+    end
+
+    test "holds the name of a segment", %{patient_segment: segment} do
+      expected_name = "Patient Identification"
+
+      assert segment["name"] == expected_name
+    end
+
+    test "holds the path of each segment of one name", %{observations: observations} do
+      paths = Enum.map(observations, & &1["path"])
+      expected_paths = ["OBX", "OBX[2]"]
+
+      assert paths == expected_paths
+    end
+
+    test "holds null for a component of delimiters only", %{observations: [observation | _rest]} do
+      field = Enum.find(observation["fields"], &(&1["path"] == "OBX-5"))
+      expected_components = ["A", nil, "B"]
+
+      assert field["components"] == expected_components
+    end
+
+    test "holds no control character as it is", %{json: json_line} do
+      assert json_line =~ "\\u009B31m"
     end
 
     test "holds the header", %{object: object} do
@@ -92,6 +124,21 @@ defmodule Pipehat.CLI.JSONTest do
     end
   end
 
+  describe "printing JSON of masked message" do
+    setup do
+      control_environment = Controls.CLI.Environment.example()
+
+      result =
+        CLI.run(["--json", "--mask", Controls.CLI.Environment.file_name()], control_environment)
+
+      %{output: IO.iodata_to_binary(result.output)}
+    end
+
+    test "holds no PHI value", %{output: output} do
+      refute output =~ ~r/DOE|JANE|12345|99887|19800101/
+    end
+  end
+
   describe "printing JSON of several messages with empty fields" do
     setup do
       control_text = Controls.Message.text() <> Controls.Message.text()
@@ -125,7 +172,7 @@ defmodule Pipehat.CLI.JSONTest do
         "path" => "PID-2",
         "name" => "Patient ID",
         "value" => nil,
-        "components" => nil,
+        "components" => [],
         "description" => nil
       }
 

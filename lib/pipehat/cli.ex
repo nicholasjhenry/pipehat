@@ -161,9 +161,14 @@ defmodule Pipehat.CLI do
          {:ok, file} <- file(positional),
          {:ok, mask} <- mask(options, environment) do
       cond do
-        options[:interactive] -> browse(file, mask, options, environment)
-        environment.terminal? or options != [] -> print_messages(file, mask, options, environment)
-        true -> print_raw_text(file, environment)
+        options[:interactive] ->
+          browse(file, mask, options, environment)
+
+        environment.terminal? or Enum.any?(Keyword.values(options)) ->
+          print_messages(file, mask, options, environment)
+
+        true ->
+          print_raw_text(file, environment)
       end
     else
       {:error, reason} -> failure(reason)

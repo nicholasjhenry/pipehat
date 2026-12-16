@@ -1,8 +1,11 @@
 defmodule Pipehat.Features.PrintJSON.Renderer do
   @moduledoc "Writes a labelled view as a JSON object on one line."
 
+  alias Pipehat.Shared.ElementText
   alias Pipehat.Shared.LabelledView
   alias Pipehat.Shared.LabelledView.LabelledField
+
+  @invisible_characters ~r/[\x{7F}-\x{9F}\x{AD}\x{200B}-\x{200F}\x{2028}-\x{202E}\x{2060}-\x{206F}\x{FEFF}]/u
 
   @doc "Writes a view. The empty fields are left out, unless all fields are asked for."
   @spec render(LabelledView.t(), all_fields? :: boolean()) :: iodata()
@@ -15,7 +18,14 @@ defmodule Pipehat.Features.PrintJSON.Renderer do
       segments: Enum.map(view.segments, &segment/1)
     }
 
-    [JSON.encode_to_iodata!(object), "\n"]
+    [object |> JSON.encode!() |> escape_invisible_characters(), "\n"]
+  end
+
+  # JSON lets these characters stand as they are, and a terminal can obey them
+  defp escape_invisible_characters(json) do
+    String.replace(json, @invisible_characters, fn <<character::utf8>> ->
+      "\\u" <> (character |> Integer.to_string(16) |> String.pad_leading(4, "0"))
+    end)
   end
 
   defp segment(segment) do
@@ -27,7 +37,7 @@ defmodule Pipehat.Features.PrintJSON.Renderer do
       path: field.path.path,
       name: LabelledField.name(field),
       value: nil,
-      components: nil,
+      components: [],
       description: nil
     }
   end
@@ -44,9 +54,11 @@ defmodule Pipehat.Features.PrintJSON.Renderer do
 
   # An element is text, or a map by position whose missing positions are absent parts
   defp parts(elements) when is_map(elements) do
-    last_position = elements |> Map.keys() |> Enum.max()
+    if not ElementText.empty?(elements) do
+      last_position = elements |> Map.keys() |> Enum.max()
 
-    Enum.map(1..last_position, &parts(elements[&1]))
+      Enum.map(1..last_position, &parts(elements[&1]))
+    end
   end
 
   defp parts(""), do: nil

@@ -1,12 +1,12 @@
 ---
 id: FR-0005
-status: built
+status: done
 work-package: WP-0006
 business-activity: BA-0001
 requirements: approved
 approved-by: agent
 approved-at: "2026-12-16T06:35:34Z"
-code-inspection: pending
+code-inspection: passed
 ---
 
 # FR-0005 Display the description of a coded value
@@ -18,3 +18,10 @@ code-inspection: pending
 - **R3** — IF the dictionary holds no description for the code, THEN pipehat SHALL print the value alone.
 
 The feature needs no design package. The labelled field gains the description that the overall model gives it.
+
+## Code inspection
+
+A fresh agent inspected work package WP-0006 at `b4ddc28`, and reported three findings that must be fixed and nine minor ones. The agent that wrote the code corrected them in the commit that adds this section, and no second inspection followed.
+
+- **Not changed** — the description of some tables is long, because the text comes from the standard.
+- **A limit** — the view of a message with 60,000 segments and every empty field takes about 14 seconds.

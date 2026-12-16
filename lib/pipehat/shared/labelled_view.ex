@@ -57,7 +57,7 @@ defmodule Pipehat.Shared.LabelledView do
   end
 
   defp label_segment({segment_id, number, segment}, dictionary, separators) do
-    path = if number == 1, do: segment_id, else: "#{segment_id}[#{number}]"
+    path = HL7.Path.new(if number == 1, do: segment_id, else: "#{segment_id}[#{number}]")
     definition = dictionary.segment_definitions[segment_id]
     field_definitions = if definition, do: definition.field_definitions, else: %{}
     last_position = Enum.max(Map.keys(segment) ++ Map.keys(field_definitions))
@@ -69,7 +69,7 @@ defmodule Pipehat.Shared.LabelledView do
         data_type_code = data_type_code(segment, definition)
 
         %LabelledField{
-          path: HL7.Path.new(field_path(path, position, repetition)),
+          path: field_path(path, position, repetition),
           definition: definition,
           value:
             field_value(
@@ -81,7 +81,7 @@ defmodule Pipehat.Shared.LabelledView do
       end
 
     %LabelledSegment{
-      path: HL7.Path.new(path),
+      path: path,
       name: definition && definition.name,
       raw_line: ElementText.write_segment(segment, separators),
       fields: fields
@@ -91,12 +91,22 @@ defmodule Pipehat.Shared.LabelledView do
   # OBX-2 declares the data type of OBX-5
   defp data_type_code(_segment, nil), do: nil
 
-  defp data_type_code(%{0 => "OBX", 2 => data_type_code}, %{position: 5}), do: data_type_code
+  defp data_type_code(%{0 => "OBX", 2 => declared_type}, %{position: 5}),
+    do: ElementText.first_part(declared_type)
 
   defp data_type_code(_segment, definition), do: definition.data_type_code
 
-  defp field_path(path, position, 1), do: "#{path}-#{position}"
-  defp field_path(path, position, repetition), do: "#{path}-#{position}[#{repetition}]"
+  # HL7.Path.new/1 parses text, which takes most of the time of a large message
+  defp field_path(segment_path, position, repetition) do
+    suffix = if repetition == 1, do: "", else: "[#{repetition}]"
+
+    %{
+      segment_path
+      | field: position,
+        repetition: repetition,
+        path: "#{segment_path.path}-#{position}#{suffix}"
+    }
+  end
 
   defp repetitions(repetitions) when is_map(repetitions) do
     last_repetition = repetitions |> Map.keys() |> Enum.max()

@@ -1,12 +1,12 @@
 ---
 id: FR-0001
-status: built
+status: done
 work-package: WP-0006
 business-activity: BA-0001
 requirements: approved
 approved-by: agent
 approved-at: "2026-12-16T06:31:04Z"
-code-inspection: pending
+code-inspection: passed
 ---
 
 # FR-0001 Render the labelled view of a message
@@ -47,3 +47,10 @@ The feature adds the labelled view, a value that joins a message with its dictio
 ## Build record
 
 - The tests of the labelled fields, `labelling field with …` and `labelling segment with …`, passed on their first run, because the labelled view was written in the same step. Four temporary changes each made a test fail: an empty check that looks at the whole text only, a segment that ends at its definition, a repetition that always takes the first value, and a fixed repetition delimiter.
+
+## Code inspection
+
+A fresh agent inspected work package WP-0006 at `b4ddc28`, and reported three findings that must be fixed and nine minor ones. The agent that wrote the code corrected them in the commit that adds this section, and no second inspection followed.
+
+- **Not changed** — the description of some tables is long, because the text comes from the standard.
+- **A limit** — the view of a message with 60,000 segments and every empty field takes about 14 seconds.

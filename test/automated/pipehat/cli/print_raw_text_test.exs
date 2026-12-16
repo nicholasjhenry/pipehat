@@ -28,6 +28,21 @@ defmodule Pipehat.CLI.PrintRawTextTest do
     end
   end
 
+  describe "printing raw text with option that is turned off" do
+    setup do
+      control_environment = Controls.CLI.Environment.holding(@text, terminal?: false)
+
+      result =
+        CLI.run(["--no-all", Controls.CLI.Environment.file_name()], control_environment)
+
+      %{output: IO.iodata_to_binary(result.output)}
+    end
+
+    test "is the bytes of the file", %{output: output} do
+      assert output == @text
+    end
+  end
+
   describe "printing raw text of standard input" do
     setup do
       control_environment =

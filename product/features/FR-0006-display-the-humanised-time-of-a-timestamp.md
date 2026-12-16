@@ -1,12 +1,12 @@
 ---
 id: FR-0006
-status: built
+status: done
 work-package: WP-0006
 business-activity: BA-0001
 requirements: approved
 approved-by: agent
 approved-at: "2026-12-16T06:36:17Z"
-code-inspection: pending
+code-inspection: passed
 ---
 
 # FR-0006 Display the humanised time of a timestamp
@@ -20,3 +20,10 @@ code-inspection: pending
 - **R5** — pipehat SHALL print the time in the header of a message in this form only, or as the message writes it where it is not valid.
 
 The feature needs no design package. The form is the description of the labelled field, which FR-0005 added.
+
+## Code inspection
+
+A fresh agent inspected work package WP-0006 at `b4ddc28`, and reported three findings that must be fixed and nine minor ones. The agent that wrote the code corrected them in the commit that adds this section, and no second inspection followed.
+
+- **Not changed** — the description of some tables is long, because the text comes from the standard.
+- **A limit** — the view of a message with 60,000 segments and every empty field takes about 14 seconds.

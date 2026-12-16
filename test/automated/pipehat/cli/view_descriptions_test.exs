@@ -13,6 +13,10 @@ defmodule Pipehat.CLI.ViewDescriptionsTest do
         {"timestamp that is not valid", "PID|1||||||unknown",
          "7     Date/Time of Birth  unknown"},
         {"time in observation", "OBX||TM|||1430", "5     Observation Value  1430  (14:30)"},
+        {"time in observation with other components", "OBX||TM^X|||1430",
+         "5     Observation Value  1430  (14:30)"},
+        {"time of observation type outside the value", "OBX||TM||||||||||||20261215",
+         "14    Date/Time of the Observation  20261215  (2026-12-15)"},
         {"number in observation", "OBX||NM|||1430", "5     Observation Value  1430"},
         {"code that the table does not hold", "PID|1|||||||Q", "8     Administrative Sex  Q"},
         {"code of a table with no values", "PID|1||||||||||||||EN", "15     Primary Language  EN"}
@@ -54,6 +58,21 @@ defmodule Pipehat.CLI.ViewDescriptionsTest do
 
     test "displays the value with its description", %{output: output} do
       assert output =~ ~r/Observation Value +20261215  \(2026-12-15\)$/m
+    end
+  end
+
+  describe "viewing name in version that gives the field a table" do
+    setup do
+      control_text = Controls.Message.segments(["MSH|^~\\&|||||||ACK|||2.7.1", "PID|||||L^JANE"])
+      control_environment = Controls.CLI.Environment.holding(control_text)
+
+      result = CLI.run([Controls.CLI.Environment.file_name()], control_environment)
+
+      %{output: IO.iodata_to_binary(result.output)}
+    end
+
+    test "displays the name with no description", %{output: output} do
+      assert output =~ ~r/Patient Name +L\^JANE$/m
     end
   end
 

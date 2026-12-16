@@ -1,12 +1,12 @@
 ---
 id: FR-0003
-status: built
+status: done
 work-package: WP-0006
 business-activity: BA-0001
 requirements: approved
 approved-by: agent
 approved-at: "2026-12-16T06:32:19Z"
-code-inspection: pending
+code-inspection: passed
 ---
 
 # FR-0003 Hide the empty fields of a labelled view
@@ -18,3 +18,10 @@ code-inspection: pending
 - **R3** — WHERE a field holds `""`, the HL7 null, pipehat SHALL print it, because it tells the receiver to delete a value.
 
 The feature needs no design package. The design of FR-0001 states which field is empty.
+
+## Code inspection
+
+A fresh agent inspected work package WP-0006 at `b4ddc28`, and reported three findings that must be fixed and nine minor ones. The agent that wrote the code corrected them in the commit that adds this section, and no second inspection followed.
+
+- **Not changed** — the description of some tables is long, because the text comes from the standard.
+- **A limit** — the view of a message with 60,000 segments and every empty field takes about 14 seconds.

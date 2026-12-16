@@ -1,7 +1,7 @@
 defmodule Pipehat.Shared.LabelledView.Header do
   @moduledoc """
-  The summary of a message. A value is `nil` where the message does not hold it, and
-  `version` is the one that the message declares.
+  The summary of a message. A value is `nil` where the message does not hold it, or
+  holds the HL7 null, and `version` is the one that the message declares.
   """
 
   alias Pipehat.Shared.Dictionary
@@ -47,7 +47,7 @@ defmodule Pipehat.Shared.LabelledView.Header do
 
   defp first_part(message, path) do
     case HL7.get(message, HL7.Path.new(path)) do
-      "" -> nil
+      empty when empty in ["", "\"\""] -> nil
       text_or_nil -> text_or_nil
     end
   end

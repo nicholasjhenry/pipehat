@@ -41,7 +41,7 @@ defmodule Pipehat.Shared.Dictionary do
   def select_version(declared_version) do
     case parse_version(declared_version) do
       {:ok, parsed_version} -> select_nearest(declared_version, parsed_version)
-      :error -> {:default, build(@default_version)}
+      :error -> {:default, fetch_or_build(@default_version)}
     end
   end
 
@@ -69,9 +69,9 @@ defmodule Pipehat.Shared.Dictionary do
 
   defp select_nearest(declared_version, parsed_version) do
     if declared_version in Data.versions() do
-      {:exact, build(declared_version)}
+      {:exact, fetch_or_build(declared_version)}
     else
-      {{:nearest, declared_version}, parsed_version |> nearest_version() |> build()}
+      {{:nearest, declared_version}, parsed_version |> nearest_version() |> fetch_or_build()}
     end
   end
 
@@ -91,6 +91,17 @@ defmodule Pipehat.Shared.Dictionary do
   end
 
   defp parse_version(_absent), do: :error
+
+  # A file can hold thousands of messages of one version
+  defp fetch_or_build(version) do
+    key = {__MODULE__, version}
+
+    with nil <- :persistent_term.get(key, nil) do
+      dictionary = build(version)
+      :persistent_term.put(key, dictionary)
+      dictionary
+    end
+  end
 
   defp build(version) do
     definitions = Data.definitions(version)
