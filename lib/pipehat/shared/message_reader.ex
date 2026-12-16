@@ -7,12 +7,14 @@ defmodule Pipehat.Shared.MessageReader do
   characters of MLLP are dropped.
   """
 
+  @byte_order_mark <<0xEF, 0xBB, 0xBF>>
+
   @doc "Reads the messages of a text, in their order. A text with no message is an error."
   @spec read(binary()) :: {:ok, [HL7.t(), ...]} | {:error, :not_hl7}
   def read(text) do
     text
     |> to_utf8()
-    |> String.replace(["﻿", "\v", <<0x1C>>], "")
+    |> String.replace([@byte_order_mark, "\v", <<0x1C>>], "")
     |> String.replace(~r/[\r\n]+/, "\r")
     |> String.trim_leading()
     |> String.split(~r/(?<=\r)(?=MSH)/)

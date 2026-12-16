@@ -11,9 +11,10 @@ defmodule Pipehat.Shared.MessageReaderTest do
         {"segments that end with a line feed", String.replace(control_text, "\r", "\n"), 1},
         {"segments that end with both", String.replace(control_text, "\r", "\r\n"), 1},
         {"MLLP framing", "\v" <> control_text <> <<0x1C, ?\r>>, 1},
-        {"a byte order mark", "﻿" <> control_text, 1},
+        {"a byte order mark", <<0xEF, 0xBB, 0xBF>> <> control_text, 1},
         {"two messages", control_text <> control_text, 2},
-        {"two messages with a blank line between them", control_text <> "\r\n\r\n" <> control_text, 2}
+        {"two messages with a blank line between them",
+         control_text <> "\r\n\r\n" <> control_text, 2}
       ] do
     describe "reading messages of text with #{condition}" do
       setup do

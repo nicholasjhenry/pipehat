@@ -24,4 +24,5 @@ The command is `pipehat explain PATH [FILE] [--hl7-version VERSION]`. It needs n
 
 ## Build record
 
-- The tests of the message reader, `reading messages of text with …`, passed on their first run, because the reader was written before them. Temporary change: the reader in `lib/pipehat/shared/message_reader.ex` gave the text to `elixir_hl7` unchanged. The tests for MLLP framing, a byte order mark, two messages, and Latin-1 failed. The code was restored. The tests for the three line endings still passed, because `elixir_hl7` accepts each of them itself.
+- The tests of the message reader, `reading messages of text with …`, passed on their first run, because the reader was written before them. Temporary change: the reader in `lib/pipehat/shared/message_reader.ex` gave the text to `elixir_hl7` unchanged. Five of the eight tests failed: MLLP framing, a byte order mark, two messages, two messages with a blank line between them, and Latin-1. The code was restored, and all eight passed. The tests for the three line endings did not fail, because `elixir_hl7` accepts each line ending itself.
+- The commit of this feature, `153aeb9`, stated this result before it was seen. The first temporary change did not apply, and no test failed. The result above was seen after that commit.
