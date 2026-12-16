@@ -6,6 +6,7 @@ defmodule Pipehat.CLI do
 
   alias Pipehat.CLI.Environment
   alias Pipehat.CLI.Result
+  alias Pipehat.CLI.StandardOutput
   alias Pipehat.Features.CompareMessages
   alias Pipehat.Features.CompareMessages.IgnoredFields
   alias Pipehat.Features.ExplainField
@@ -45,22 +46,35 @@ defmodule Pipehat.CLI do
 
     result = run(arguments, Environment.system())
 
-    write(:stdio, result.output)
-    write(:stderr, result.error)
-    System.halt(result.status)
+    write_error(result.error)
+    System.halt(write_output(result))
   end
 
-  # The reader of a pipe can close it before the output ends, as `head` does
-  defp write(device, text) do
-    IO.binwrite(device, text)
+  defp write_output(result) do
+    case StandardOutput.write(result.output) do
+      :ok ->
+        result.status
+
+      {:error, reason} ->
+        write_error(notice(["the output cannot be written: ", :file.format_error(reason), "."]))
+        2
+    end
+  end
+
+  defp write_error(text) do
+    IO.binwrite(:stderr, text)
   rescue
+    # There is no place left to report that the standard error is closed
     ErlangError -> :ok
   end
 
   @doc "Runs a command in an environment, and gives back its result."
   @spec run([String.t()], Environment.t()) :: Result.t()
   def run(arguments, environment) do
-    if arguments == ["help"] or "--help" in arguments or "-h" in arguments do
+    # What follows `--` names files, also where it looks like an option
+    options = Enum.take_while(arguments, &(&1 != "--"))
+
+    if options == ["help"] or "--help" in options or "-h" in options do
       %Result{output: @usage}
     else
       run_command(arguments, environment)
@@ -229,7 +243,10 @@ defmodule Pipehat.CLI do
     notice([name(file), ": ", count, " lines that belong to no segment are left out."])
   end
 
-  defp read_text("-", environment), do: {:ok, environment.read_standard_input.()}
+  defp read_text("-", environment) do
+    with {:error, _reason} <- environment.read_standard_input.(),
+         do: {:error, :unreadable_standard_input}
+  end
 
   defp read_text(file, environment) do
     with {:error, posix} <- environment.read_file.(file), do: {:error, {:unreadable, file, posix}}
@@ -277,6 +294,8 @@ defmodule Pipehat.CLI do
   defp describe({:not_defined, path, version}) do
     ["Version ", version, " does not define ", path.path, "."]
   end
+
+  defp describe(:unreadable_standard_input), do: "the standard input cannot be read."
 
   defp describe({:unreadable, file, posix}), do: [file, ": ", :file.format_error(posix)]
   defp describe({:not_hl7, file}), do: [name(file), " holds no HL7 message."]

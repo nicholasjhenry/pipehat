@@ -31,7 +31,10 @@ defmodule Pipehat.CLI.PrintRawTextTest do
   describe "printing raw text of standard input" do
     setup do
       control_environment =
-        Controls.CLI.Environment.example(terminal?: false, read_standard_input: fn -> @text end)
+        Controls.CLI.Environment.example(
+          terminal?: false,
+          read_standard_input: fn -> {:ok, @text} end
+        )
 
       result = CLI.run(["-"], control_environment)
 

@@ -59,11 +59,54 @@ defmodule Pipehat.CLI.ArgumentsTest do
     end
   end
 
+  describe "running with file that is named as an option" do
+    setup do
+      control_files = %{"--help" => "some text"}
+
+      control_environment =
+        Controls.CLI.Environment.example(
+          terminal?: false,
+          read_file: Controls.CLI.Environment.file_reader(control_files)
+        )
+
+      result = CLI.run(["--", "--help"], control_environment)
+
+      %{output: IO.iodata_to_binary(result.output)}
+    end
+
+    test "is the file", %{output: output} do
+      expected_output = "some text"
+
+      assert output == expected_output
+    end
+  end
+
+  describe "reading standard input that fails" do
+    setup do
+      control_environment =
+        Controls.CLI.Environment.example(read_standard_input: fn -> {:error, :terminated} end)
+
+      result = CLI.run(["get", "PID-3", "-"], control_environment)
+
+      %{status: result.status, error: IO.iodata_to_binary(result.error)}
+    end
+
+    test "is a failure to run", %{status: status} do
+      expected_status = 2
+
+      assert status == expected_status
+    end
+
+    test "reports the reason", %{error: error} do
+      assert error =~ "the standard input cannot be read"
+    end
+  end
+
   describe "reading message from standard input" do
     setup do
       control_environment =
         Controls.CLI.Environment.example(
-          read_standard_input: fn -> Controls.Message.text("2.3") end
+          read_standard_input: fn -> {:ok, Controls.Message.text("2.3")} end
         )
 
       result = CLI.run(["get", "MSH-12", "-"], control_environment)

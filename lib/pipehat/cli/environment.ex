@@ -12,7 +12,7 @@ defmodule Pipehat.CLI.Environment do
   @type t :: %__MODULE__{
           terminal?: boolean(),
           read_file: (Path.t() -> {:ok, binary()} | {:error, File.posix()}),
-          read_standard_input: (-> binary()),
+          read_standard_input: (-> {:ok, binary()} | {:error, term()}),
           masking_key: String.t() | nil
         }
 
@@ -36,8 +36,9 @@ defmodule Pipehat.CLI.Environment do
 
   defp read_standard_input do
     case IO.binread(:stdio, :eof) do
-      text when is_binary(text) -> text
-      _eof_or_error -> ""
+      text when is_binary(text) -> {:ok, text}
+      :eof -> {:ok, ""}
+      {:error, reason} -> {:error, reason}
     end
   end
 end
