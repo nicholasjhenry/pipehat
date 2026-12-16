@@ -13,6 +13,7 @@ defmodule Pipehat.CLI do
   alias Pipehat.Features.ExplainField
   alias Pipehat.Features.GetValue
   alias Pipehat.Features.MaskMessage
+  alias Pipehat.Features.PrintJSON
   alias Pipehat.Features.ViewMessage
   alias Pipehat.Shared.Dictionary
   alias Pipehat.Shared.FieldPath
@@ -21,7 +22,7 @@ defmodule Pipehat.CLI do
 
   @usage """
   Usage:
-    pipehat [--all] [--mask] FILE
+    pipehat [--all] [--json] [--mask] FILE
     pipehat get PATH FILE
     pipehat diff FILE FILE [--ignore PATH]...
     pipehat check FILE
@@ -30,6 +31,7 @@ defmodule Pipehat.CLI do
   A path is written as PID-3[2].1, and FILE can be - for the standard input.
   check looks at the required fields, the codes, and the lengths of fields only.
   --all displays the empty fields too.
+  --json prints one JSON object for each message.
   --mask replaces the names, identifiers, dates, addresses, and phone numbers of the
   patient, next of kin, guarantor, and insured person. It takes its key from the
   variable PIPEHAT_MASK_KEY, which needs 16 characters or more.
@@ -149,7 +151,8 @@ defmodule Pipehat.CLI do
   end
 
   defp run_command(arguments, environment) do
-    with {:ok, options, positional} <- parse(arguments, all: :boolean, mask: :boolean),
+    with {:ok, options, positional} <-
+           parse(arguments, all: :boolean, json: :boolean, mask: :boolean),
          {:ok, file} <- file(positional),
          {:ok, mask} <- mask(options, environment) do
       if environment.terminal? or options != [],
@@ -186,18 +189,24 @@ defmodule Pipehat.CLI do
   defp write_messages(messages, source, options, environment) do
     all_fields? = Keyword.get(options, :all, false)
 
-    if environment.terminal? or all_fields? do
-      messages
-      |> Enum.map(&LabelledView.build(&1, Dictionary.select(&1)))
-      |> Enum.map(&ViewMessage.Renderer.render(&1, all_fields?))
-      |> Enum.intersperse("\n")
-    else
-      # The text keeps the encoding that its MSH-18 can name
-      messages
-      |> Enum.map(&to_string/1)
-      |> :unicode.characters_to_binary(:utf8, source.encoding)
+    cond do
+      options[:json] ->
+        Enum.map(messages, &(&1 |> view() |> PrintJSON.Renderer.render(all_fields?)))
+
+      environment.terminal? or all_fields? ->
+        messages
+        |> Enum.map(&(&1 |> view() |> ViewMessage.Renderer.render(all_fields?)))
+        |> Enum.intersperse("\n")
+
+      true ->
+        # The text keeps the encoding that its MSH-18 can name
+        messages
+        |> Enum.map(&to_string/1)
+        |> :unicode.characters_to_binary(:utf8, source.encoding)
     end
   end
+
+  defp view(message), do: LabelledView.build(message, Dictionary.select(message))
 
   # What --mask does to a message, and what it reports
   defp mask(options, environment) do
