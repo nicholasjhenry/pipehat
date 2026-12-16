@@ -14,9 +14,9 @@ defmodule Pipehat.CLI.DiffRefusedFilesTest do
          "right.hl7 holds 2 messages"},
         {"line that belongs to no segment", control_text <> "daily at night\r",
          control_text <> "three times a day\r",
-         "left.hl7 holds a line that belongs to no segment"},
+         "left.hl7 holds a line that belongs to no message"},
         {"segment name in lower case", control_text, control_text <> "nte|1\r",
-         "right.hl7 holds a line that belongs to no segment"}
+         "right.hl7 holds a line that belongs to no message"}
       ] do
     describe "comparing files with #{condition}" do
       setup do

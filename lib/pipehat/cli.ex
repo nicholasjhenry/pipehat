@@ -32,10 +32,10 @@ defmodule Pipehat.CLI do
   variable PIPEHAT_MASK_KEY, which needs 16 characters or more.
   """
 
-  @minimum_masking_key_size 16
+  @minimum_masking_key_length 16
 
-  @mask_notice "Only PID, NK1, GT1, and IN1 " <>
-                 "are masked. Other text, such as NTE-3, OBX-5, PV1-19, and MRG, can still identify a person."
+  @mask_notice "Only PID, NK1, GT1, and IN1 are masked. Other text, such as NTE-3, OBX-5, " <>
+                 "PV1-19, MRG, and the group number in IN1-8, can still identify a person."
 
   @doc "The entry point of the executable."
   @spec main([String.t()]) :: no_return()
@@ -100,10 +100,10 @@ defmodule Pipehat.CLI do
     with {:ok, _options, positional} <- parse(arguments, []),
          {:ok, path_text, file} <- path_and_file(positional),
          {:ok, path} <- parse_path(path_text),
-         {:ok, messages, notice} <- read_messages(file, environment) do
+         {:ok, messages, source} <- read_messages(file, environment) do
       values = Enum.flat_map(messages, &GetValue.Query.values(&1, path))
 
-      %Result{output: Enum.map(values, &[&1, "\n"]), error: notice}
+      %Result{output: Enum.map(values, &[&1, "\n"]), error: source.notice}
     else
       {:error, reason} -> failure(reason)
     end
@@ -148,12 +148,12 @@ defmodule Pipehat.CLI do
 
   defp print_messages(file, {mask, mask_notice}, options, environment) do
     case read_messages(file, environment) do
-      {:ok, messages, notice} ->
+      {:ok, messages, source} ->
         messages = Enum.map(messages, mask)
 
         %Result{
-          output: write_messages(messages, options, environment),
-          error: [notice, mask_notice]
+          output: write_messages(messages, source, options, environment),
+          error: [source.notice, mask_notice]
         }
 
       {:error, reason} ->
@@ -161,7 +161,7 @@ defmodule Pipehat.CLI do
     end
   end
 
-  defp write_messages(messages, options, environment) do
+  defp write_messages(messages, source, options, environment) do
     all_fields? = Keyword.get(options, :all, false)
 
     if environment.terminal? or all_fields? do
@@ -170,7 +170,10 @@ defmodule Pipehat.CLI do
       |> Enum.map(&ViewMessage.Renderer.render(&1, all_fields?))
       |> Enum.intersperse("\n")
     else
-      Enum.map(messages, &to_string/1)
+      # The text keeps the encoding that its MSH-18 can name
+      messages
+      |> Enum.map(&to_string/1)
+      |> :unicode.characters_to_binary(:utf8, source.encoding)
     end
   end
 
@@ -186,9 +189,11 @@ defmodule Pipehat.CLI do
   end
 
   # A shorter key can be found by trying each one
-  defp masking_key(%Environment{masking_key: masking_key})
-       when is_binary(masking_key) and byte_size(masking_key) >= @minimum_masking_key_size,
-       do: {:ok, masking_key}
+  defp masking_key(%Environment{masking_key: masking_key}) when is_binary(masking_key) do
+    if String.length(masking_key) >= @minimum_masking_key_length,
+      do: {:ok, masking_key},
+      else: {:error, :no_masking_key}
+  end
 
   defp masking_key(_environment), do: {:error, :no_masking_key}
 
@@ -238,7 +243,7 @@ defmodule Pipehat.CLI do
         {:ok, Dictionary.select_version("2.5.1")}
 
       {:error, file} ->
-        with {:ok, [message | _rest], _notice} <- read_messages(file, environment) do
+        with {:ok, [message | _rest], _source} <- read_messages(file, environment) do
           {:ok, Dictionary.select(message)}
         end
     end
@@ -246,9 +251,9 @@ defmodule Pipehat.CLI do
 
   defp read_one_message(file, environment) do
     case read_messages(file, environment) do
-      {:ok, [message], ""} -> {:ok, message}
-      {:ok, [_message], _notice} -> {:error, {:left_out_line, file}}
-      {:ok, messages, _notice} -> {:error, {:several_messages, file, length(messages)}}
+      {:ok, [message], %{left_out_lines: 0}} -> {:ok, message}
+      {:ok, [_message], _source} -> {:error, {:left_out_line, file}}
+      {:ok, messages, _source} -> {:error, {:several_messages, file, length(messages)}}
       {:error, reason} -> {:error, reason}
     end
   end
@@ -256,9 +261,14 @@ defmodule Pipehat.CLI do
   defp read_messages(file, environment) do
     with {:ok, text} <- read_text(file, environment) do
       case MessageReader.read(text) do
-        {:ok, messages, left_out_lines} -> {:ok, messages, left_out_notice(file, left_out_lines)}
-        {:error, :not_hl7} -> {:error, {:not_hl7, file}}
-        {:error, {:invalid_message, number}} -> {:error, {:invalid_message, file, number}}
+        {:ok, messages, source} ->
+          {:ok, messages, Map.put(source, :notice, left_out_notice(file, source.left_out_lines))}
+
+        {:error, :not_hl7} ->
+          {:error, {:not_hl7, file}}
+
+        {:error, {:invalid_message, number}} ->
+          {:error, {:invalid_message, file, number}}
       end
     end
   end
@@ -266,13 +276,13 @@ defmodule Pipehat.CLI do
   defp left_out_notice(_file, 0), do: ""
 
   defp left_out_notice(file, 1) do
-    notice([name(file), ": 1 line that belongs to no segment is left out."])
+    notice([name(file), ": 1 line that belongs to no message is left out."])
   end
 
   defp left_out_notice(file, count) do
     count = Integer.to_string(count)
 
-    notice([name(file), ": ", count, " lines that belong to no segment are left out."])
+    notice([name(file), ": ", count, " lines that belong to no message are left out."])
   end
 
   defp read_text("-", environment) do
@@ -301,7 +311,7 @@ defmodule Pipehat.CLI do
   end
 
   defp describe({:left_out_line, file}) do
-    [name(file), " holds a line that belongs to no segment, so it cannot be compared."]
+    [name(file), " holds a line that belongs to no message, so it cannot be compared."]
   end
 
   defp describe(:file_and_version), do: "give a file or --hl7-version, and not both."

@@ -20,7 +20,7 @@ code-inspection: passed
 - **R5** — pipehat SHALL treat a field that holds `""`, the HL7 null, as different from an empty field.
 - **R6** — IF the messages differ, THEN pipehat SHALL exit with status 1, and otherwise with status 0.
 - **R7** — IF a file holds more than one message, THEN pipehat SHALL report the file, and exit with status 2.
-- **R8** — IF a line of a file belongs to no segment, THEN pipehat SHALL report the file, and exit with status 2.
+- **R8** — IF a line of a file belongs to no message, THEN pipehat SHALL report the file, and exit with status 2.
 
 ## Design
 

@@ -28,31 +28,54 @@ defmodule Pipehat.Features.MaskMessage.FakeValue do
 
   @separator <<0>>
 
-  # HL7 writes a delimiter inside a value as one letter between escape characters
-  @escaped_delimiter ~r/\\[FSTRE]\\/
+  # The time that can follow a date
+  @time ~r/\A\d{0,6}(\.\d+)?([+-]\d{4})?\z/
 
   @doc "The names that a fake name is taken from, for each kind of name."
   @spec names() :: [{kind(), [String.t()]}]
   def names, do: @names
 
-  @doc "Computes the fake value of a PHI value. A value with no letter and no digit stays."
-  @spec compute(String.t(), kind(), masking_key :: String.t()) :: String.t()
-  def compute(value, kind, masking_key) do
-    if String.replace(value, @escaped_delimiter, "") =~ ~r/[\p{L}\p{N}]/u do
+  @doc """
+  Computes the fake value of a PHI value. A value with no letter and no digit stays.
+
+  The escape character is the one that the message declares. An escape sequence for a
+  delimiter or for the layout of a text stays, and one that holds characters is dropped.
+  """
+  @spec compute(String.t(), kind(), masking_key :: String.t(), escape_character :: String.t()) ::
+          String.t()
+  def compute(value, kind, masking_key, escape_character \\ "\\") do
+    parts = split_value(value, escape_character)
+
+    if Enum.any?(parts, &match?({:text, _text}, &1)) do
       0
       |> Stream.iterate(&(&1 + 1))
-      |> Stream.map(&attempt(value, kind, {masking_key, &1}))
+      |> Stream.map(&attempt(value, parts, kind, {masking_key, &1}))
       |> Enum.find(&(String.upcase(&1) != String.upcase(value)))
     else
-      value
+      Enum.map_join(parts, fn {:kept, text} -> text end)
+    end
+  end
+
+  # The text to replace in a value, and what is kept of it
+  defp split_value(value, escape_character) do
+    escape = Regex.escape(escape_character)
+    sequence = Regex.compile!("#{escape}[^#{escape}]*#{escape}", "u")
+    layout = Regex.compile!("\\A#{escape}([FSTREHN]|\\.[a-z]{2}[+-]?\\d*)#{escape}\\z", "u")
+    characters = Regex.compile!("\\A#{escape}[XCMZ][^#{escape}]*#{escape}\\z", "u")
+
+    for part <- Regex.split(sequence, value, include_captures: true),
+        not (part =~ characters) do
+      if part =~ layout or not (part =~ ~r/[\p{L}\p{N}]/u),
+        do: {:kept, part},
+        else: {:text, part}
     end
   end
 
   # An attempt that gives the PHI value itself is followed by another one
-  defp attempt(value, kind, seed) when kind in [:family_name, :given_name] do
+  defp attempt(value, parts, kind, seed) when kind in [:family_name, :given_name] do
     # An initial stays an initial
     if String.length(value) == 1 do
-      replace_characters(value, :text, seed)
+      replace_characters(value, parts, seed)
     else
       names = @names[kind]
       [number] = numbers(1, value, kind, seed)
@@ -62,23 +85,30 @@ defmodule Pipehat.Features.MaskMessage.FakeValue do
     end
   end
 
-  defp attempt(<<date::binary-size(8), time::binary>> = value, :date, seed) do
-    if date =~ ~r/\A\d{8}\z/ do
-      fake_date(date, seed) <> String.replace(time, ~r/\d/, "0")
-    else
-      replace_characters(value, :text, seed)
+  defp attempt(value, parts, :date, seed) do
+    case split_date(value) do
+      {date, time} ->
+        fake_date = date |> fake_date(seed) |> binary_part(0, byte_size(date))
+
+        fake_date <> String.replace(time, ~r/\d/, "0")
+
+      :no_date ->
+        replace_characters(value, parts, seed)
     end
   end
 
-  defp attempt(value, :date, seed) do
-    if value =~ ~r/\A\d{4}(\d{2})?\z/ do
-      value |> fake_date(seed) |> binary_part(0, byte_size(value))
+  defp attempt(value, parts, :text, seed), do: replace_characters(value, parts, seed)
+
+  # Any other text after the date can hold a name, so the value is then no date
+  defp split_date(value) do
+    with [date] <- Regex.run(~r/\A\d{4}(?:\d{2}(?:\d{2})?)?/, value),
+         time = binary_part(value, byte_size(date), byte_size(value) - byte_size(date)),
+         true <- time =~ @time do
+      {date, time}
     else
-      replace_characters(value, :text, seed)
+      _no_date -> :no_date
     end
   end
-
-  defp attempt(value, :text, seed), do: replace_characters(value, :text, seed)
 
   # Each month has a day 28
   defp fake_date(date, seed) do
@@ -90,27 +120,29 @@ defmodule Pipehat.Features.MaskMessage.FakeValue do
     )
   end
 
-  defp replace_characters(value, kind, seed) do
+  defp replace_characters(value, parts, seed) do
     characters =
-      @escaped_delimiter
-      |> Regex.split(value, include_captures: true)
-      |> Enum.flat_map(fn part ->
-        if part =~ @escaped_delimiter, do: [part], else: String.graphemes(part)
+      Enum.flat_map(parts, fn
+        {:text, text} -> for character <- String.codepoints(text), do: {:text, character}
+        {:kept, text} -> [{:kept, text}]
       end)
 
     characters
     |> length()
-    |> numbers(value, kind, seed)
+    |> numbers(value, :text, seed)
     |> Enum.zip_with(characters, &replace_character/2)
     |> Enum.join()
   end
 
-  defp replace_character(number, character) do
+  defp replace_character(_number, {:kept, text}), do: text
+
+  defp replace_character(number, {:text, character}) do
     cond do
-      character =~ @escaped_delimiter -> character
-      character =~ ~r/\A\p{N}/u -> <<?0 + rem(number, 10)>>
-      character =~ ~r/\A\p{Lu}/u -> <<?A + rem(number, 26)>>
-      character =~ ~r/\A\p{L}/u -> <<?a + rem(number, 26)>>
+      character =~ ~r/\p{N}/u -> <<?0 + rem(number, 10)>>
+      character =~ ~r/\p{Lu}/u -> <<?A + rem(number, 26)>>
+      character =~ ~r/\p{L}/u -> <<?a + rem(number, 26)>>
+      # The accent of a letter that is replaced
+      character =~ ~r/\p{M}/u -> ""
       true -> character
     end
   end

@@ -104,13 +104,14 @@ defmodule Pipehat.CLI.MaskTest do
     end
 
     test "reports the line", %{error: error} do
-      assert error =~ "1 line that belongs to no segment is left out"
+      assert error =~ "1 line that belongs to no message is left out"
     end
   end
 
   for {condition, masking_key} <- [
         {"no masking key", nil},
-        {"short masking key", Controls.MaskingKey.Short.example()}
+        {"short masking key", Controls.MaskingKey.Short.example()},
+        {"short masking key of more bytes", "ééééééééé"}
       ] do
     describe "masking message with #{condition}" do
       setup do

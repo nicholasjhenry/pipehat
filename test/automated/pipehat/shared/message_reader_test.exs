@@ -20,7 +20,7 @@ defmodule Pipehat.Shared.MessageReaderTest do
       ] do
     describe "reading messages of text with #{condition}" do
       setup do
-        {:ok, messages, _left_out_lines} = MessageReader.read(unquote(text))
+        {:ok, messages, _source} = MessageReader.read(unquote(text))
 
         %{messages: messages}
       end
@@ -29,6 +29,28 @@ defmodule Pipehat.Shared.MessageReaderTest do
         expected_messages = List.duplicate(Controls.Message.example(), unquote(expected_count))
 
         assert messages == expected_messages
+      end
+    end
+  end
+
+  for {condition, text, expected_count} <- [
+        {"no other line", control_text, 0},
+        {"lines before the first message", "PID|1||222\rhello\r" <> control_text, 2},
+        {"segments of a batch", "FHS|^~\\&\rBHS|^~\\&\r" <> control_text <> "BTS|1\r", 3},
+        {"line that starts as a batch segment does", control_text <> "BTS JANE DOE\r", 1},
+        {"rest of a value with a line feed", control_text <> "daily at night\r", 1}
+      ] do
+    describe "counting left out lines of text with #{condition}" do
+      setup do
+        {:ok, _messages, source} = MessageReader.read(unquote(text))
+
+        %{left_out_lines: source.left_out_lines}
+      end
+
+      test "is the number of lines", %{left_out_lines: left_out_lines} do
+        expected_count = unquote(expected_count)
+
+        assert left_out_lines == expected_count
       end
     end
   end
@@ -44,7 +66,7 @@ defmodule Pipehat.Shared.MessageReaderTest do
           |> String.replace("DOE", "ROY-CÔTÉ")
           |> :unicode.characters_to_binary(:utf8, :latin1)
 
-        {:ok, [message], _left_out_lines} = MessageReader.read(unquote(mark) <> latin1_text)
+        {:ok, [message], _source} = MessageReader.read(unquote(mark) <> latin1_text)
 
         %{message: message}
       end

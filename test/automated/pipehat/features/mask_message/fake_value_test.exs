@@ -54,6 +54,13 @@ defmodule Pipehat.Features.MaskMessage.FakeValueTest do
         {"19800101", :date, ~S"\A\d{4}(0[1-9]|1[0-2])(0[1-9]|1\d|2[0-8])\z"},
         {"19800101143000.25-0500", :date, ~S"\A\d{8}000000\.00-0000\z"},
         {"\\T\\", :text, ~S(\A\\T\\\z)},
+        {"19800101 (per mother ANN, MRN 555)", :date,
+         ~S"\A\d{8} \([a-z]{3} [a-z]{6} [A-Z]{3}, [A-Z]{3} \d{3}\)\z"},
+        {"19700202T JANE", :date, ~S"\A\d{8}[A-Z] [A-Z]{4}\z"},
+        {"\u06001", :text, ~S"\A\x{0600}\d\z"},
+        {"E\u0301", :text, ~S"\A[A-Z]\z"},
+        {"12\\.br\\MAIN", :text, ~S"\A\d\d\\\.br\\[A-Z]{4}\z"},
+        {"A\\X4A4F45\\B", :text, ~S"\A[A-Z]{2}\z"},
         {"\"\"", :text, ~S(\A""\z)},
         {"\"\"", :family_name, ~S(\A""\z)},
         {"\"\"", :date, ~S(\A""\z)}
@@ -68,8 +75,37 @@ defmodule Pipehat.Features.MaskMessage.FakeValueTest do
       end
 
       test "keeps the form", %{fake_value: fake_value} do
-        assert fake_value =~ Regex.compile!(unquote(expected_form))
+        assert fake_value =~ Regex.compile!(unquote(expected_form), "u")
       end
+    end
+  end
+
+  describe "computing fakes of date that keep what surrounds it" do
+    setup do
+      control_masking_key = Controls.MaskingKey.example()
+
+      fake_value = FakeValue.compute("19700202T JANE", :date, control_masking_key)
+
+      %{fake_value: fake_value}
+    end
+
+    test "replaces the words", %{fake_value: fake_value} do
+      refute fake_value =~ "JANE"
+    end
+  end
+
+  describe "computing fakes of one value as two kinds" do
+    setup do
+      control_masking_key = Controls.MaskingKey.example()
+
+      fake_values =
+        Enum.map([:text, :date], &FakeValue.compute("19800101", &1, control_masking_key))
+
+      %{fake_values: fake_values}
+    end
+
+    test "is a fake for each kind", %{fake_values: [fake_text, fake_date]} do
+      refute fake_text == fake_date
     end
   end
 

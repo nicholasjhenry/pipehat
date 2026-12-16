@@ -3,47 +3,52 @@ defmodule Pipehat.Features.MaskMessage.Query do
 
   alias Pipehat.Features.MaskMessage.FakeValue
   alias Pipehat.Features.MaskMessage.PHIFields
+  alias Pipehat.Shared.ElementText
 
   @spec mask(HL7.t(), masking_key :: String.t()) :: HL7.t()
   def mask(message, masking_key) do
-    segments = message |> HL7.get_segments() |> Enum.map(&mask_segment(&1, masking_key))
+    escape_character = ElementText.separators(message).escape_char
+    fake_value = &FakeValue.compute(&1, &2, masking_key, escape_character)
+    segments = message |> HL7.get_segments() |> Enum.map(&mask_segment(&1, fake_value))
 
     HL7.set_segments(message, segments)
   end
 
-  defp mask_segment(%{0 => segment_id} = segment, masking_key) do
+  defp mask_segment(%{0 => segment_id} = segment, fake_value) do
     Map.new(segment, fn {position, value} ->
-      case PHIFields.components(segment_id, position) do
-        none when none == %{} -> {position, value}
-        kinds -> {position, mask_field(value, kinds, masking_key)}
+      case PHIFields.fetch_form(segment_id, position) do
+        {:ok, form} -> {position, mask_field(value, form, fake_value)}
+        :error -> {position, value}
       end
     end)
   end
 
-  defp mask_field(repetitions, kinds, masking_key) when is_map(repetitions) do
+  defp mask_field(repetitions, form, fake_value) when is_map(repetitions) do
     Map.new(repetitions, fn {number, repetition} ->
-      {number, mask_repetition(repetition, kinds, masking_key)}
+      {number, mask_repetition(repetition, form, fake_value)}
     end)
   end
 
-  defp mask_field(value, kinds, masking_key), do: mask_repetition(value, kinds, masking_key)
+  defp mask_field(value, form, fake_value), do: mask_repetition(value, form, fake_value)
 
-  defp mask_repetition(components, kinds, masking_key) when is_map(components) do
+  defp mask_repetition(components, form, fake_value) when is_map(components) do
     Map.new(components, fn {position, component} ->
-      {position, mask_component(component, kinds[position], masking_key)}
+      {position, mask_component(component, PHIFields.component_kind(form, position), fake_value)}
     end)
   end
 
   # A repetition with no delimiter holds its first component only
-  defp mask_repetition(text, kinds, masking_key), do: mask_component(text, kinds[1], masking_key)
+  defp mask_repetition(text, form, fake_value) do
+    mask_component(text, PHIFields.component_kind(form, 1), fake_value)
+  end
 
-  defp mask_component(component, nil, _masking_key), do: component
+  defp mask_component(component, :kept, _fake_value), do: component
 
-  defp mask_component(subcomponents, kind, masking_key) when is_map(subcomponents) do
+  defp mask_component(subcomponents, kind, fake_value) when is_map(subcomponents) do
     Map.new(subcomponents, fn {position, subcomponent} ->
-      {position, FakeValue.compute(subcomponent, kind, masking_key)}
+      {position, fake_value.(subcomponent, kind)}
     end)
   end
 
-  defp mask_component(text, kind, masking_key), do: FakeValue.compute(text, kind, masking_key)
+  defp mask_component(text, kind, fake_value), do: fake_value.(text, kind)
 end

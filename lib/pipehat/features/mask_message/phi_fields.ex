@@ -10,11 +10,21 @@ defmodule Pipehat.Features.MaskMessage.PHIFields do
 
   alias Pipehat.Features.MaskMessage.FakeValue
 
-  @type form :: :identifier | :name | :date | :address | :phone | :organisation | :text
+  @type form ::
+          :identifier
+          | :licence
+          | :authorization
+          | :name
+          | :date
+          | :address
+          | :phone
+          | :organisation
+          | :text
 
   @fields %{
     "PID" => %{
-      identifier: [2, 3, 4, 18, 19, 20, 21],
+      identifier: [2, 3, 4, 18, 19, 21],
+      licence: [20],
       name: [5, 6, 9],
       date: [7, 29],
       address: [11],
@@ -40,7 +50,8 @@ defmodule Pipehat.Features.MaskMessage.PHIFields do
       text: [56]
     },
     "IN1" => %{
-      identifier: [10, 36, 49],
+      identifier: [10, 28, 36, 49],
+      authorization: [14],
       name: [16],
       date: [18],
       address: [19, 44],
@@ -49,16 +60,25 @@ defmodule Pipehat.Features.MaskMessage.PHIFields do
     }
   }
 
-  # The components that identify a person, with the kind of each fake value. The other
-  # components say what the value is, such as its type or the authority that gave it.
-  @components %{
-    identifier: %{1 => :text, 2 => :text},
+  # The components whose fake value is not plain text
+  @kinds %{
     name: %{1 => :family_name, 2 => :given_name, 3 => :given_name, 15 => :given_name},
-    date: %{1 => :date},
-    address: Map.new([1, 2, 3, 5, 8, 9, 10, 19, 20], &{&1, :text}),
-    phone: Map.new([1, 4, 6, 7, 8, 9, 10, 11, 12], &{&1, :text}),
-    organisation: Map.new([1, 3, 4, 10], &{&1, :text}),
-    text: Map.new(1..5, &{&1, :text})
+    date: %{1 => :date}
+  }
+
+  # The components that say what a value is, such as its type or the authority that gave
+  # it, and not who the person is. Every other component is masked, also one that the
+  # standard does not define.
+  @kept_components %{
+    identifier: [3, 4, 5, 6, 7, 8, 9, 10, 12],
+    licence: [2, 3],
+    authorization: [2, 3],
+    name: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+    date: [2],
+    address: [4, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22],
+    phone: [2, 3, 5, 13, 14, 15, 16, 18],
+    organisation: [2, 5, 6, 7, 8, 9],
+    text: []
   }
 
   @forms for {segment_id, fields_by_form} <- @fields,
@@ -67,16 +87,13 @@ defmodule Pipehat.Features.MaskMessage.PHIFields do
              into: %{},
              do: {{segment_id, position}, form}
 
-  @doc """
-  The components of a field that hold PHI values, with the kind of each fake value. A
-  field that holds none has no such component.
-  """
-  @spec components(segment_id :: String.t(), position :: pos_integer()) ::
-          %{pos_integer() => FakeValue.kind()}
-  def components(segment_id, position) do
-    case @forms do
-      %{{^segment_id, ^position} => form} -> Map.fetch!(@components, form)
-      _other_field -> %{}
-    end
+  @doc "The form of a field that holds PHI values. A field that holds none is an error."
+  @spec fetch_form(segment_id :: String.t(), position :: pos_integer()) :: {:ok, form()} | :error
+  def fetch_form(segment_id, position), do: Map.fetch(@forms, {segment_id, position})
+
+  @doc "The kind of the fake value of a component, or `:kept` for one that is not masked."
+  @spec component_kind(form(), position :: pos_integer()) :: FakeValue.kind() | :kept
+  def component_kind(form, position) do
+    if position in @kept_components[form], do: :kept, else: @kinds[form][position] || :text
   end
 end
