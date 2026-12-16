@@ -92,13 +92,15 @@ defmodule Pipehat.Features.MaskMessage.FakeValueTest do
 
   describe "computing fakes of names that are in the lists" do
     setup do
-      control_masking_key = Controls.MaskingKey.example()
+      # One key does not meet each name in each spelling, so the test takes several
+      control_masking_keys = for number <- 1..5, do: "#{Controls.MaskingKey.example()}-#{number}"
 
       kept =
-        for {kind, names} <- FakeValue.names(),
+        for masking_key <- control_masking_keys,
+            {kind, names} <- FakeValue.names(),
             name <- names,
             spelling <- [name, String.upcase(name), String.downcase(name)],
-            fake_name = FakeValue.compute(spelling, kind, control_masking_key),
+            fake_name = FakeValue.compute(spelling, kind, masking_key),
             String.upcase(fake_name) == String.upcase(name),
             do: name
 

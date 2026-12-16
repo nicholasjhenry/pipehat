@@ -14,7 +14,8 @@ defmodule Pipehat.Controls.CLI.Environment do
     defaults = %{
       terminal?: true,
       read_file: file_reader(%{file_name() => Controls.Message.text()}),
-      read_standard_input: fn -> Controls.Message.text() end
+      read_standard_input: fn -> Controls.Message.text() end,
+      masking_key: Controls.MaskingKey.example()
     }
 
     struct!(CLI.Environment, Enum.into(attrs, defaults))

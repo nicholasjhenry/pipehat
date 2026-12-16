@@ -20,7 +20,7 @@ defmodule Pipehat.Shared.MessageReaderTest do
       ] do
     describe "reading messages of text with #{condition}" do
       setup do
-        {:ok, messages} = MessageReader.read(unquote(text))
+        {:ok, messages, _left_out_lines} = MessageReader.read(unquote(text))
 
         %{messages: messages}
       end
@@ -44,7 +44,7 @@ defmodule Pipehat.Shared.MessageReaderTest do
           |> String.replace("DOE", "ROY-CÔTÉ")
           |> :unicode.characters_to_binary(:utf8, :latin1)
 
-        {:ok, [message]} = MessageReader.read(unquote(mark) <> latin1_text)
+        {:ok, [message], _left_out_lines} = MessageReader.read(unquote(mark) <> latin1_text)
 
         %{message: message}
       end

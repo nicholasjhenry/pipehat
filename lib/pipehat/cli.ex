@@ -10,19 +10,28 @@ defmodule Pipehat.CLI do
   alias Pipehat.Features.CompareMessages.IgnoredFields
   alias Pipehat.Features.ExplainField
   alias Pipehat.Features.GetValue
+  alias Pipehat.Features.MaskMessage
   alias Pipehat.Shared.Dictionary
   alias Pipehat.Shared.FieldPath
   alias Pipehat.Shared.MessageReader
 
   @usage """
   Usage:
-    pipehat FILE
+    pipehat [--mask] FILE
     pipehat get PATH FILE
     pipehat diff FILE FILE [--ignore PATH]...
     pipehat explain PATH [FILE | --hl7-version VERSION]
 
   A path is written as PID-3[2].1, and FILE can be - for the standard input.
+  --mask replaces the names, identifiers, dates, addresses, and phone numbers of the
+  patient, next of kin, guarantor, and insured person. It takes its key from the
+  variable PIPEHAT_MASK_KEY, which needs 16 characters or more.
   """
+
+  @minimum_masking_key_size 16
+
+  @mask_notice "Only PID, NK1, GT1, and IN1 " <>
+                 "are masked. Other text, such as NTE-3, OBX-5, PV1-19, and MRG, can still identify a person."
 
   @doc "The entry point of the executable."
   @spec main([String.t()]) :: no_return()
@@ -71,10 +80,10 @@ defmodule Pipehat.CLI do
     with {:ok, _options, positional} <- parse(arguments, []),
          {:ok, path_text, file} <- path_and_file(positional),
          {:ok, path} <- parse_path(path_text),
-         {:ok, messages} <- read_messages(file, environment) do
+         {:ok, messages, notice} <- read_messages(file, environment) do
       values = Enum.flat_map(messages, &GetValue.Query.values(&1, path))
 
-      %Result{output: Enum.map(values, &[&1, "\n"])}
+      %Result{output: Enum.map(values, &[&1, "\n"]), error: notice}
     else
       {:error, reason} -> failure(reason)
     end
@@ -84,13 +93,14 @@ defmodule Pipehat.CLI do
     with {:ok, options, positional} <- parse(arguments, ignore: :keep),
          {:ok, left_file, right_file} <- two_files(positional),
          {:ok, ignored_fields} <- IgnoredFields.parse(Keyword.get_values(options, :ignore)),
-         {:ok, left_message} <- read_one_message(left_file, environment),
-         {:ok, right_message} <- read_one_message(right_file, environment) do
+         {:ok, left_message, left_notice} <- read_one_message(left_file, environment),
+         {:ok, right_message, right_notice} <- read_one_message(right_file, environment) do
       differences = CompareMessages.Query.differences(left_message, right_message, ignored_fields)
 
       %Result{
         status: status(differences),
-        output: CompareMessages.Renderer.render(differences)
+        output: CompareMessages.Renderer.render(differences),
+        error: [left_notice, right_notice]
       }
     else
       {:error, reason} -> failure(reason)
@@ -98,14 +108,41 @@ defmodule Pipehat.CLI do
   end
 
   defp run_command(arguments, environment) do
-    with {:ok, _options, positional} <- parse(arguments, []),
-         {:ok, file} <- file(positional),
-         {:ok, text} <- read_text(file, environment) do
-      %Result{output: text}
+    with {:ok, options, positional} <- parse(arguments, mask: :boolean),
+         {:ok, file} <- file(positional) do
+      if options[:mask], do: mask(file, environment), else: print_raw_text(file, environment)
     else
       {:error, reason} -> failure(reason)
     end
   end
+
+  defp print_raw_text(file, environment) do
+    case read_text(file, environment) do
+      {:ok, text} -> %Result{output: text}
+      {:error, reason} -> failure(reason)
+    end
+  end
+
+  defp mask(file, environment) do
+    with {:ok, masking_key} <- masking_key(environment),
+         {:ok, messages, notice} <- read_messages(file, environment) do
+      masked_messages = Enum.map(messages, &MaskMessage.Query.mask(&1, masking_key))
+
+      %Result{
+        output: Enum.map(masked_messages, &to_string/1),
+        error: [notice, notice(@mask_notice)]
+      }
+    else
+      {:error, reason} -> failure(reason)
+    end
+  end
+
+  # A shorter key can be found by trying each one
+  defp masking_key(%Environment{masking_key: masking_key})
+       when is_binary(masking_key) and byte_size(masking_key) >= @minimum_masking_key_size,
+       do: {:ok, masking_key}
+
+  defp masking_key(_environment), do: {:error, :no_masking_key}
 
   defp parse(arguments, switches) do
     case OptionParser.parse(arguments, strict: switches) do
@@ -152,7 +189,7 @@ defmodule Pipehat.CLI do
         {:ok, Dictionary.select_version("2.5.1")}
 
       {:error, file} ->
-        with {:ok, [message | _rest]} <- read_messages(file, environment) do
+        with {:ok, [message | _rest], _notice} <- read_messages(file, environment) do
           {:ok, Dictionary.select(message)}
         end
     end
@@ -160,8 +197,8 @@ defmodule Pipehat.CLI do
 
   defp read_one_message(file, environment) do
     case read_messages(file, environment) do
-      {:ok, [message]} -> {:ok, message}
-      {:ok, messages} -> {:error, {:several_messages, file, length(messages)}}
+      {:ok, [message], notice} -> {:ok, message, notice}
+      {:ok, messages, _notice} -> {:error, {:several_messages, file, length(messages)}}
       {:error, reason} -> {:error, reason}
     end
   end
@@ -169,11 +206,23 @@ defmodule Pipehat.CLI do
   defp read_messages(file, environment) do
     with {:ok, text} <- read_text(file, environment) do
       case MessageReader.read(text) do
-        {:ok, messages} -> {:ok, messages}
+        {:ok, messages, left_out_lines} -> {:ok, messages, left_out_notice(file, left_out_lines)}
         {:error, :not_hl7} -> {:error, {:not_hl7, file}}
         {:error, {:invalid_message, number}} -> {:error, {:invalid_message, file, number}}
       end
     end
+  end
+
+  defp left_out_notice(_file, 0), do: ""
+
+  defp left_out_notice(file, 1) do
+    notice([name(file), ": 1 line that belongs to no segment is left out."])
+  end
+
+  defp left_out_notice(file, count) do
+    count = Integer.to_string(count)
+
+    notice([name(file), ": ", count, " lines that belong to no segment are left out."])
   end
 
   defp read_text("-", environment), do: {:ok, environment.read_standard_input.()}
@@ -182,11 +231,18 @@ defmodule Pipehat.CLI do
     with {:error, posix} <- environment.read_file.(file), do: {:error, {:unreadable, file, posix}}
   end
 
-  defp failure(reason), do: %Result{status: 2, error: ["pipehat: ", describe(reason), "\n"]}
+  defp failure(reason), do: %Result{status: 2, error: notice(describe(reason))}
+
+  defp notice(text), do: ["pipehat: ", text, "\n"]
 
   defp describe(:usage), do: ["the arguments do not fit the command.\n\n", @usage]
   defp describe({:unknown_option, option}), do: [option, " is not an option of this command."]
   defp describe({:no_value, option}), do: [option, " needs a value."]
+
+  defp describe(:no_masking_key) do
+    "--mask needs a key of 16 characters or more in the variable PIPEHAT_MASK_KEY."
+  end
+
   defp describe(:file_and_version), do: "give a file or --hl7-version, and not both."
 
   defp describe({:invalid_path, text}) do
