@@ -18,7 +18,8 @@ defmodule Pipehat.Shared.LabelledView.Description do
 
   def describe(element, _definition, data_type_code, _dictionary)
       when is_map_key(@time_kinds, data_type_code) do
-    element |> ElementText.first_part() |> HumanisedTime.format(@time_kinds[data_type_code])
+    if text = ElementText.first_part(element),
+      do: HumanisedTime.format(text, @time_kinds[data_type_code])
   end
 
   def describe(element, definition, _data_type_code, dictionary) do

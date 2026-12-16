@@ -9,6 +9,7 @@ defmodule Pipehat.CLI.ViewDescriptionsTest do
         {"code of a table", "PID|1|||||||F", "8     Administrative Sex  F  (Female)"},
         {"code with other components", "PV1|1|I^X", "2     Patient Class     I^X  (Inpatient)"},
         {"timestamp", "PID|1||||||19800101", "7     Date/Time of Birth  19800101  (1980-01-01)"},
+        {"timestamp with no time", "PID|1||||||^D", "7     Date/Time of Birth  ^D"},
         {"timestamp that is not valid", "PID|1||||||unknown",
          "7     Date/Time of Birth  unknown"},
         {"time in observation", "OBX||TM|||1430", "5     Observation Value  1430  (14:30)"},
@@ -36,6 +37,23 @@ defmodule Pipehat.CLI.ViewDescriptionsTest do
 
         assert words == expected_words
       end
+    end
+  end
+
+  describe "viewing time in observation of version 2.7.1" do
+    setup do
+      control_text =
+        Controls.Message.segments(["MSH|^~\\&|||||||ACK|||2.7.1", "OBX||DT|||20261215"])
+
+      control_environment = Controls.CLI.Environment.holding(control_text)
+
+      result = CLI.run([Controls.CLI.Environment.file_name()], control_environment)
+
+      %{output: IO.iodata_to_binary(result.output)}
+    end
+
+    test "displays the value with its description", %{output: output} do
+      assert output =~ ~r/Observation Value +20261215  \(2026-12-15\)$/m
     end
   end
 

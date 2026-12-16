@@ -80,8 +80,7 @@ defmodule Pipehat.Shared.LabelledView do
   # OBX-2 declares the data type of OBX-5
   defp data_type_code(_segment, nil), do: nil
 
-  defp data_type_code(%{0 => "OBX", 2 => data_type_code}, %{data_type_code: "VARIES"}),
-    do: data_type_code
+  defp data_type_code(%{0 => "OBX", 2 => data_type_code}, %{position: 5}), do: data_type_code
 
   defp data_type_code(_segment, definition), do: definition.data_type_code
 
