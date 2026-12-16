@@ -23,8 +23,8 @@ defmodule Pipehat.CLI do
 
   @usage """
   Usage:
-    pipehat [--all] [--json] [--mask] FILE
-    pipehat -i [--all] [--mask] FILE
+    pipehat [--all] [--check] [--json] [--mask] FILE
+    pipehat -i [--all] [--check] [--mask] FILE
     pipehat get PATH FILE
     pipehat diff FILE FILE [--ignore PATH]...
     pipehat check FILE
@@ -34,13 +34,20 @@ defmodule Pipehat.CLI do
   -i opens the first message in a browser, where each key is shown.
   check looks at the required fields, the codes, and the lengths of fields only.
   --all displays the empty fields too.
+  --check displays under each field what check would list for it.
   --json prints one JSON object for each message.
   --mask replaces the names, identifiers, dates, addresses, and phone numbers of the
   patient, next of kin, guarantor, and insured person. It takes its key from the
   variable PIPEHAT_MASK_KEY, which needs 16 characters or more.
   """
 
-  @view_switches [all: :boolean, interactive: :boolean, json: :boolean, mask: :boolean]
+  @view_switches [
+    all: :boolean,
+    check: :boolean,
+    interactive: :boolean,
+    json: :boolean,
+    mask: :boolean
+  ]
 
   @minimum_masking_key_length 16
 
@@ -145,10 +152,7 @@ defmodule Pipehat.CLI do
       %Result{
         status: checks |> Enum.flat_map(& &1.issues) |> status(),
         output: CheckMessage.Renderer.render(checks),
-        error: [
-          source.notice,
-          checks |> CheckMessage.Renderer.render_versions() |> Enum.map(&notice/1)
-        ]
+        error: [source.notice, check_notice(checks)]
       }
     else
       {:error, reason} -> failure(reason)
@@ -159,6 +163,7 @@ defmodule Pipehat.CLI do
     with {:ok, options, positional} <-
            parse(arguments, @view_switches),
          {:ok, file} <- file(positional),
+         :ok <- check_options(options),
          {:ok, mask} <- mask(options, environment) do
       cond do
         options[:interactive] ->
@@ -183,9 +188,10 @@ defmodule Pipehat.CLI do
   defp browse(file, {mask, mask_notice}, options, environment) do
     with {:ok, [message | _rest] = messages, source} <- read_messages(file, environment),
          all_fields? = Keyword.get(options, :all, false),
-         browser = message |> mask.() |> view() |> Browser.open(length(messages), all_fields?),
+         {[view], check_notice} = views([mask.(message)], options),
+         browser = Browser.open(view, length(messages), all_fields?),
          :ok <- open(browser, environment) do
-      %Result{error: [source.notice, mask_notice]}
+      %Result{error: [source.notice, check_notice, mask_notice]}
     else
       {:error, reason} -> failure(reason)
     end
@@ -207,12 +213,10 @@ defmodule Pipehat.CLI do
   defp print_messages(file, {mask, mask_notice}, options, environment) do
     case read_messages(file, environment) do
       {:ok, messages, source} ->
-        messages = Enum.map(messages, mask)
+        {output, check_notice} =
+          messages |> Enum.map(mask) |> write_messages(source, options, environment)
 
-        %Result{
-          output: write_messages(messages, source, options, environment),
-          error: [source.notice, mask_notice]
-        }
+        %Result{output: output, error: [source.notice, check_notice, mask_notice]}
 
       {:error, reason} ->
         failure(reason)
@@ -224,22 +228,45 @@ defmodule Pipehat.CLI do
 
     cond do
       options[:json] ->
-        Enum.map(messages, &(&1 |> view() |> PrintJSON.Renderer.render(all_fields?)))
+        {views, check_notice} = views(messages, options)
 
-      environment.terminal? or all_fields? ->
-        messages
-        |> Enum.map(&(&1 |> view() |> ViewMessage.Renderer.render(all_fields?)))
-        |> Enum.intersperse("\n")
+        {Enum.map(views, &PrintJSON.Renderer.render(&1, all_fields?)), check_notice}
+
+      environment.terminal? or all_fields? or options[:check] ->
+        {views, check_notice} = views(messages, options)
+        texts = Enum.map(views, &ViewMessage.Renderer.render(&1, all_fields?))
+
+        {Enum.intersperse(texts, "\n"), check_notice}
 
       true ->
         # The text keeps the encoding that its MSH-18 can name
-        messages
-        |> Enum.map(&to_string/1)
-        |> :unicode.characters_to_binary(:utf8, source.encoding)
+        text =
+          messages
+          |> Enum.map(&to_string/1)
+          |> :unicode.characters_to_binary(:utf8, source.encoding)
+
+        {text, ""}
     end
   end
 
-  defp view(message), do: LabelledView.build(message, Dictionary.select(message))
+  # The labelled view of each message, and what a check of them reports
+  defp views(messages, options) do
+    if options[:check] do
+      checks = CheckMessage.Query.check(messages)
+
+      {Enum.map(checks, & &1.view), check_notice(checks)}
+    else
+      {Enum.map(messages, &LabelledView.build(&1, Dictionary.select(&1))), ""}
+    end
+  end
+
+  defp check_notice(checks) do
+    checks |> CheckMessage.Renderer.render_versions() |> Enum.map(&notice/1)
+  end
+
+  defp check_options(options) do
+    if options[:check] && options[:json], do: {:error, :issues_as_json}, else: :ok
+  end
 
   # What --mask does to a message, and what it reports
   defp mask(options, environment) do
@@ -370,6 +397,10 @@ defmodule Pipehat.CLI do
 
   defp describe(:no_masking_key) do
     "--mask needs a key of 16 characters or more in the variable PIPEHAT_MASK_KEY."
+  end
+
+  defp describe(:issues_as_json) do
+    "--json holds no issues, so it cannot be given with --check."
   end
 
   defp describe(:browser_needs_file) do

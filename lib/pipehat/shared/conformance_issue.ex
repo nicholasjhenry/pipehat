@@ -2,6 +2,7 @@ defmodule Pipehat.Shared.ConformanceIssue do
   @moduledoc "A field that does not agree with its definition, and the reason."
 
   alias Pipehat.Shared.LabelledView.LabelledField
+  alias Pipehat.Shared.TerminalText
 
   @enforce_keys [:field, :reason]
   defstruct [:field, :reason]
@@ -12,6 +13,10 @@ defmodule Pipehat.Shared.ConformanceIssue do
           | {:too_long, length :: pos_integer(), maximum_length :: pos_integer()}
 
   @type t :: %__MODULE__{field: LabelledField.t(), reason: reason()}
+
+  @doc "Writes an issue as a line under its field."
+  @spec line(t()) :: String.t()
+  def line(issue), do: "✗ " <> TerminalText.printable(describe(issue))
 
   @doc "States the reason as text."
   @spec describe(t()) :: String.t()

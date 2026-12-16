@@ -1,5 +1,8 @@
 defmodule Pipehat.Features.CheckMessage.MessageCheck do
-  @moduledoc "The conformance issues of one message, with its number in the file."
+  @moduledoc """
+  The conformance issues of one message, with its number in the file. Each field of the
+  view holds its own issues too.
+  """
 
   alias Pipehat.Shared.ConformanceIssue
   alias Pipehat.Shared.LabelledView

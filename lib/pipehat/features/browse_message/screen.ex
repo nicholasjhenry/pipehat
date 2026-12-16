@@ -6,6 +6,7 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
 
   alias Pipehat.Features.BrowseMessage.Browser
   alias Pipehat.Features.BrowseMessage.RawLine
+  alias Pipehat.Shared.ConformanceIssue
   alias Pipehat.Shared.LabelledView.LabelledField
   alias Pipehat.Shared.LabelledView.PresentField
   alias Pipehat.Shared.TerminalText
@@ -70,7 +71,7 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
 
       field ->
         [heading([field.path.path, LabelledField.name(field), field.data_type_code]), ""] ++
-          content_lines(field, Browser.current_components(browser), width)
+          content_lines(field, Browser.current_components(browser), width) ++ issue_lines(field)
     end
   end
 
@@ -93,6 +94,9 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
         "  " <> String.pad_trailing(name, name_width) <> "    " <> TerminalText.printable(text)
     end
   end
+
+  defp issue_lines(%LabelledField{issues: []}), do: []
+  defp issue_lines(field), do: ["" | Enum.map(field.issues, &ConformanceIssue.line/1)]
 
   defp limit(lines, height) do
     if length(lines) > height, do: Enum.take(lines, height - 1) ++ ["… more"], else: lines

@@ -20,3 +20,25 @@ mise exec -- mix precommit
 ```sh
 MIX_ENV=prod mise exec -- mix escript.build
 ```
+
+## Use
+
+| Command                       | What it does                                                       |
+| ----------------------------- | ------------------------------------------------------------------ |
+| `pipehat FILE`                | Displays each segment and field with its name, and what codes mean |
+| `pipehat -i FILE`             | Opens the first message in a browser, which shows its keys         |
+| `pipehat get PID-3[2].1 FILE` | Prints one value for a script                                      |
+| `pipehat explain PV1-2`       | Displays the definition, the data type, and the codes of a field   |
+| `pipehat diff FILE FILE`      | Lists the fields that differ, and leaves out MSH-7 and MSH-10      |
+| `pipehat check FILE`          | Lists the fields that do not conform: required, codes, and lengths |
+
+`FILE` can be `-` for the standard input, except with `-i`. When the output is not a terminal, `pipehat FILE` passes the message through unchanged. `pipehat help` lists every option.
+
+- **`--all`** displays the empty fields too.
+- **`--check`** displays the conformance issues under each field.
+- **`--json`** prints one JSON object for each message.
+- **`--mask`** replaces the identifying values of PID, NK1, GT1, and IN1 with invented ones. The same value and key always give the same result. The key comes from the variable `PIPEHAT_MASK_KEY`, and needs 16 characters or more.
+
+**`--mask` does not make a message anonymous.** It leaves free text and other segments as they are, such as NTE-3, OBX-5, and PV1-19.
+
+A conformance check looks at fields only, and no issue does not mean that a message conforms. `priv/dictionary/SOURCE.md` states where the definitions come from, and their known faults.

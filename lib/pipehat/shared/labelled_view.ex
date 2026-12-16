@@ -7,6 +7,7 @@ defmodule Pipehat.Shared.LabelledView do
   repetition of a field is a labelled field of its own.
   """
 
+  alias Pipehat.Shared.ConformanceIssue
   alias Pipehat.Shared.Dictionary
   alias Pipehat.Shared.ElementText
   alias Pipehat.Shared.LabelledView.Description
@@ -47,12 +48,31 @@ defmodule Pipehat.Shared.LabelledView do
     }
   end
 
-  @doc "Leaves out the empty fields of each segment. A segment with no other field stays."
+  @doc "Puts each conformance issue of the view in its field."
+  @spec mark_issues(t(), [ConformanceIssue.t()]) :: t()
+  def mark_issues(view, issues) do
+    issues = Enum.group_by(issues, & &1.field.path.path)
+
+    segments =
+      for segment <- view.segments do
+        %{segment | fields: Enum.map(segment.fields, &%{&1 | issues: issues[&1.path.path] || []})}
+      end
+
+    %{view | segments: segments}
+  end
+
+  @doc """
+  Leaves out the empty fields of each segment, unless they have an issue. A segment with
+  no other field stays.
+  """
   @spec hide_empty_fields(t()) :: t()
   def hide_empty_fields(view) do
     segments =
       for segment <- view.segments do
-        %{segment | fields: Enum.reject(segment.fields, &(&1.value == :empty))}
+        %{
+          segment
+          | fields: Enum.reject(segment.fields, &(&1.value == :empty and &1.issues == []))
+        }
       end
 
     %{view | segments: segments}

@@ -1,6 +1,7 @@
 defmodule Pipehat.Features.ViewMessage.Renderer do
   @moduledoc "Writes a labelled view as text for a terminal."
 
+  alias Pipehat.Shared.ConformanceIssue
   alias Pipehat.Shared.HumanisedTime
   alias Pipehat.Shared.LabelledView
   alias Pipehat.Shared.LabelledView.LabelledField
@@ -8,6 +9,7 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
   alias Pipehat.Shared.TerminalText
 
   @position_width 6
+  @repetition_width 3
 
   @doc "Writes a view. The empty fields are left out, unless all fields are asked for."
   @spec render(LabelledView.t(), all_fields? :: boolean()) :: iodata()
@@ -58,14 +60,21 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
   defp field(field, name_width) do
     line = [
       String.pad_leading(Integer.to_string(field.path.field), @position_width),
-      String.pad_trailing(repetition(field.path), 3),
+      String.pad_trailing(repetition(field.path), @repetition_width),
       "  ",
       String.pad_trailing(LabelledField.name(field) || "", name_width),
       "  ",
       value(field.value)
     ]
 
-    [line |> IO.iodata_to_binary() |> String.trim_trailing(), "\n"]
+    [line |> IO.iodata_to_binary() |> String.trim_trailing(), "\n", issues(field)]
+  end
+
+  # An issue starts under the name of its field
+  defp issues(field) do
+    indent = String.duplicate(" ", @position_width + @repetition_width + 2)
+
+    for issue <- field.issues, do: [indent, ConformanceIssue.line(issue), "\n"]
   end
 
   defp repetition(%HL7.Path{repetition: 1}), do: ""
