@@ -77,4 +77,62 @@ defmodule Pipehat.CLI.ViewIssuesTest do
       assert error == expected_error
     end
   end
+
+  # What stands above each issue, and the issue
+  for {condition, segments, expected_issues} <- [
+        {"issues in some repetitions", ["PID|||5||DOE|||Q~F~X"],
+         [
+           {"8     Administrative Sex       Q", "✗ Q is not in table 0001"},
+           {"8[3]  Administrative Sex       X", "✗ X is not in table 0001"}
+         ]},
+        {"issue in a repeated segment", ["EVN||2026", "EVN|"],
+         [{"2     Recorded Date/Time", "✗ is required, and is empty"}]},
+        {"control character in a code", ["PV1||\e"],
+         [{"2     Patient Class         �", "✗ � is not in table 0004"}]}
+      ] do
+    describe "viewing #{condition}" do
+      setup do
+        control_text = Controls.Message.segments([@header | unquote(segments)])
+        control_environment = Controls.CLI.Environment.holding(control_text)
+
+        result = CLI.run(["--check", Controls.CLI.Environment.file_name()], control_environment)
+
+        lines =
+          result.output
+          |> IO.iodata_to_binary()
+          |> String.split("\n")
+          |> Enum.map(&String.trim/1)
+
+        issues =
+          for [line, "✗" <> _ = issue] <- Enum.chunk_every(lines, 2, 1), do: {line, issue}
+
+        %{issues: issues}
+      end
+
+      test "displays each one under its field", %{issues: issues} do
+        expected_issues = unquote(expected_issues)
+
+        assert issues == expected_issues
+      end
+    end
+  end
+
+  describe "viewing several messages with issues" do
+    setup do
+      control_text =
+        Controls.Message.segments([@header, "PID|||5||DOE|||Q", @header, "PID|||5||DOE|||X"])
+
+      control_environment = Controls.CLI.Environment.holding(control_text)
+
+      result = CLI.run(["--check", Controls.CLI.Environment.file_name()], control_environment)
+
+      %{issues: Regex.scan(~r/✗.*/u, IO.iodata_to_binary(result.output))}
+    end
+
+    test "displays those of each message", %{issues: issues} do
+      expected_issues = [["✗ Q is not in table 0001"], ["✗ X is not in table 0001"]]
+
+      assert issues == expected_issues
+    end
+  end
 end

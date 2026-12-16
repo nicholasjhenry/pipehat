@@ -70,8 +70,9 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
         [heading([segment.path.path, segment.name]), "", "This segment holds no value."]
 
       field ->
-        [heading([field.path.path, LabelledField.name(field), field.data_type_code]), ""] ++
-          content_lines(field, Browser.current_components(browser), width) ++ issue_lines(field)
+        [heading([field.path.path, LabelledField.name(field), field.data_type_code])] ++
+          issue_lines(field, width) ++
+          [""] ++ content_lines(field, Browser.current_components(browser), width)
     end
   end
 
@@ -95,8 +96,9 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
     end
   end
 
-  defp issue_lines(%LabelledField{issues: []}), do: []
-  defp issue_lines(field), do: ["" | Enum.map(field.issues, &ConformanceIssue.line/1)]
+  # The issues come before the value, because a long value can fill the panel
+  defp issue_lines(field, width),
+    do: Enum.flat_map(field.issues, &(&1 |> ConformanceIssue.line() |> TerminalText.wrap(width)))
 
   defp limit(lines, height) do
     if length(lines) > height, do: Enum.take(lines, height - 1) ++ ["… more"], else: lines

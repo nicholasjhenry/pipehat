@@ -27,7 +27,7 @@ MIX_ENV=prod mise exec -- mix escript.build
 | ----------------------------- | ------------------------------------------------------------------ |
 | `pipehat FILE`                | Displays each segment and field with its name, and what codes mean |
 | `pipehat -i FILE`             | Opens the first message in a browser, which shows its keys         |
-| `pipehat get PID-3[2].1 FILE` | Prints one value for a script                                      |
+| `pipehat get PID-3[2].1 FILE` | Prints the value at a path, with a line for each message           |
 | `pipehat explain PV1-2`       | Displays the definition, the data type, and the codes of a field   |
 | `pipehat diff FILE FILE`      | Lists the fields that differ, and leaves out MSH-7 and MSH-10      |
 | `pipehat check FILE`          | Lists the fields that do not conform: required, codes, and lengths |
@@ -36,9 +36,9 @@ MIX_ENV=prod mise exec -- mix escript.build
 
 - **`--all`** displays the empty fields too.
 - **`--check`** displays the conformance issues under each field.
-- **`--json`** prints one JSON object for each message.
+- **`--json`** prints one JSON object for each message, and cannot be given with `--check`.
 - **`--mask`** replaces the identifying values of PID, NK1, GT1, and IN1 with invented ones. The same value and key always give the same result. The key comes from the variable `PIPEHAT_MASK_KEY`, and needs 16 characters or more.
 
-**`--mask` does not make a message anonymous.** It leaves free text and other segments as they are, such as NTE-3, OBX-5, and PV1-19.
+**`--mask` does not make a message anonymous.** It leaves free text, the group number in IN1-8, and every other segment as they are, such as NTE-3, OBX-5, PV1-19, and MRG.
 
 A conformance check looks at fields only, and no issue does not mean that a message conforms. `priv/dictionary/SOURCE.md` states where the definitions come from, and their known faults.

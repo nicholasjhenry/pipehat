@@ -1,12 +1,12 @@
 ---
 id: FR-0024
-status: built
+status: done
 work-package: WP-0010
 business-activity: BA-0006
 requirements: approved
 approved-by: agent
 approved-at: "2026-12-16T06:59:26Z"
-code-inspection: pending
+code-inspection: passed
 ---
 
 # FR-0024 Display the conformance issue of a field
@@ -33,3 +33,9 @@ The issues are those that FR-0023 lists. The exit status is 0 also where there a
 
 - **S1** — Given PID-8 of `Q`, then the line under the field is `✗ Q is not in table 0001` (R1).
 - **S2** — Given a PID with no PID-3, then the view holds PID-3 with the line `✗ is required, and is empty` (R3).
+
+## Code inspection
+
+A fresh agent inspected work package WP-0010 at `8e73455`, and reported four findings that must be fixed, three of which were missing tests, and six minor ones. The agent that wrote the code corrected them in the commit that adds this section, and no second inspection followed.
+
+The browser now displays the issues before the value, because a long value filled the panel and hid them.

@@ -23,7 +23,7 @@ defmodule Pipehat.CLI do
 
   @usage """
   Usage:
-    pipehat [--all] [--check] [--json] [--mask] FILE
+    pipehat [--all] [--check | --json] [--mask] FILE
     pipehat -i [--all] [--check] [--mask] FILE
     pipehat get PATH FILE
     pipehat diff FILE FILE [--ignore PATH]...
