@@ -64,5 +64,13 @@ defmodule Pipehat.Features.BrowseMessage.View do
   @impl true
   def handle_event(:input, %{"key" => "c", "ctrlKey" => true}, term), do: {:stop, term}
   def handle_event(:input, %{"key" => "q"}, term), do: {:stop, term}
+
+  def handle_event(:input, %{"key" => key}, term),
+    do: {:noreply, assign(term, browser: press(term.assigns.browser, key))}
+
   def handle_event(_event, _payload, term), do: {:noreply, term}
+
+  defp press(browser, "ArrowDown"), do: Browser.move_to_segment(browser, :next)
+  defp press(browser, "ArrowUp"), do: Browser.move_to_segment(browser, :previous)
+  defp press(browser, _key), do: browser
 end

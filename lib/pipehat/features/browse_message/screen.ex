@@ -88,7 +88,7 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
 
   defp raw_line(browser), do: TerminalText.printable(Browser.current_segment(browser).raw_line)
 
-  defp keys(browser), do: "#{browser.cursor.path}   q quit"
+  defp keys(browser), do: "#{browser.cursor.path}   ↑↓ segment   q quit"
 
   defp fit(line, width), do: TerminalText.truncate(line, width)
 end

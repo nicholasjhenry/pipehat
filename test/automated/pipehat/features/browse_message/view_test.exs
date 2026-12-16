@@ -1,5 +1,5 @@
 defmodule Pipehat.Features.BrowseMessage.ViewTest do
-  # FR-0014 R2, R3
+  # FR-0014 R2, R3, R5, and the key of each feature that follows
   use ExUnit.Case, async: true
 
   alias Pipehat.Controls
@@ -61,6 +61,29 @@ defmodule Pipehat.Features.BrowseMessage.ViewTest do
 
     test "stops the browser", %{reply: reply} do
       assert elem(reply, 0) == :stop
+    end
+  end
+
+  for {keys, expected_path} <- [
+        {["ArrowDown"], "EVN-1"},
+        {["ArrowDown", "ArrowDown", "ArrowUp"], "EVN-1"}
+      ] do
+    describe "pressing #{Enum.join(keys, ", ")}" do
+      setup do
+        control_browser = Controls.Browser.example()
+        session = Breeze.Test.start!(View, size: {80, 20}, start_opts: [browser: control_browser])
+        on_exit(fn -> Breeze.Test.stop(session) end)
+
+        Enum.each(unquote(keys), &Breeze.Test.input(session, &1))
+
+        %{lines: session |> Breeze.Test.render_text!() |> String.split("\n")}
+      end
+
+      test "moves the cursor", %{lines: lines} do
+        expected_path = unquote(expected_path)
+
+        assert List.last(lines) =~ ~r/^#{Regex.escape(expected_path)} /
+      end
     end
   end
 end

@@ -30,6 +30,18 @@ defmodule Pipehat.Features.BrowseMessage.Browser do
     %__MODULE__{view: view, cursor: entry_path(hd(view.segments)), message_count: message_count}
   end
 
+  @typedoc "Where a move goes to from the cursor, in the order of the message."
+  @type direction :: :next | :previous
+
+  @doc "Moves the cursor to the first field of the segment beside the current one."
+  @spec move_to_segment(t(), direction()) :: t()
+  def move_to_segment(browser, direction) do
+    current_segment = current_segment(browser)
+    segment = neighbour(browser.view.segments, &(&1 == current_segment), direction)
+
+    %{browser | cursor: entry_path(segment)}
+  end
+
   @doc "The segment that the cursor is in."
   @spec current_segment(t()) :: LabelledSegment.t()
   def current_segment(browser) do
@@ -45,6 +57,14 @@ defmodule Pipehat.Features.BrowseMessage.Browser do
   # The path of the first field, or of the segment itself
   defp entry_path(%LabelledSegment{fields: [first_field | _fields]}), do: first_field.path
   defp entry_path(%LabelledSegment{path: path}), do: path
+
+  # The element beside the current one, or the current one where there is none
+  defp neighbour(elements, current?, direction) do
+    elements = if direction == :next, do: elements, else: Enum.reverse(elements)
+    [current | following] = Enum.drop_while(elements, &(not current?.(&1)))
+
+    List.first(following, current)
+  end
 
   defp same_segment?(path, cursor) do
     path.segment == cursor.segment and path.segment_number == cursor.segment_number
