@@ -27,7 +27,8 @@ defmodule Pipehat.MixProject do
       preferred_envs: [
         # Set :dialyzer to run in the same env as :precommit
         dialyzer: :test,
-        precommit: :test
+        precommit: :test,
+        "test.watch": :test
       ]
     ]
   end
@@ -47,6 +48,7 @@ defmodule Pipehat.MixProject do
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.40", only: [:dev], runtime: false},
       {:igniter, "~> 0.9", only: [:dev, :test]},
+      {:mix_test_watch, "~> 1.0", only: [:dev, :test], runtime: false},
       {:usage_rules, "~> 1.2", only: [:dev]}
     ]
   end

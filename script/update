@@ -1,0 +1,8 @@
+#!/bin/sh
+#MISE description="Update the application to run for its current checkout"
+#MISE depends=["bootstrap"]
+
+set -e
+
+echo "==> Updating dependencies…"
+mix deps.get

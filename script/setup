@@ -1,0 +1,11 @@
+#!/bin/sh
+#MISE description="Set up the application for the first time after cloning, or reset it to its initial unused state"
+#MISE depends=["bootstrap"]
+
+set -e
+
+echo "==> Setting up project…"
+mix setup
+mix compile --force
+
+echo "==> The project is setup! 🚀"

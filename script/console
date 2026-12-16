@@ -1,0 +1,8 @@
+#!/bin/sh
+#MISE description="Launch a console for the application"
+
+set -e
+
+# Ensure the application is up to date before starting the local console.
+mise run update
+iex -S mix
