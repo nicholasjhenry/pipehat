@@ -6,6 +6,8 @@ defmodule Pipehat.CLI do
 
   alias Pipehat.CLI.Environment
   alias Pipehat.CLI.Result
+  alias Pipehat.Features.CompareMessages
+  alias Pipehat.Features.CompareMessages.IgnoredFields
   alias Pipehat.Features.ExplainField
   alias Pipehat.Features.GetValue
   alias Pipehat.Shared.Dictionary
@@ -16,6 +18,7 @@ defmodule Pipehat.CLI do
   Usage:
     pipehat FILE
     pipehat get PATH FILE
+    pipehat diff FILE FILE [--ignore PATH]...
     pipehat explain PATH [FILE] [--hl7-version VERSION]
 
   A path is written as PID-3[2].1, and FILE can be - for the standard input.
@@ -62,6 +65,23 @@ defmodule Pipehat.CLI do
     end
   end
 
+  def run(["diff" | arguments], environment) do
+    with {:ok, options, positional} <- parse(arguments, ignore: :keep),
+         {:ok, left_file, right_file} <- two_files(positional),
+         {:ok, ignored_fields} <- IgnoredFields.parse(Keyword.get_values(options, :ignore)),
+         {:ok, left_message} <- read_one_message(left_file, environment),
+         {:ok, right_message} <- read_one_message(right_file, environment) do
+      differences = CompareMessages.Query.differences(left_message, right_message, ignored_fields)
+
+      %Result{
+        status: status(differences),
+        output: CompareMessages.Renderer.render(differences)
+      }
+    else
+      {:error, reason} -> failure(reason)
+    end
+  end
+
   def run(arguments, environment) do
     with {:ok, _options, positional} <- parse(arguments, []),
          {:ok, file} <- file(positional),
@@ -78,6 +98,12 @@ defmodule Pipehat.CLI do
       {_options, _positional, [{option, _value} | _rest]} -> {:error, {:invalid_option, option}}
     end
   end
+
+  defp status([]), do: 0
+  defp status(_findings), do: 1
+
+  defp two_files([left_file, right_file]), do: {:ok, left_file, right_file}
+  defp two_files(_positional), do: {:error, :usage}
 
   defp file([file]), do: {:ok, file}
   defp file(_positional), do: {:error, :usage}
@@ -108,6 +134,14 @@ defmodule Pipehat.CLI do
     end
   end
 
+  defp read_one_message(file, environment) do
+    case read_messages(file, environment) do
+      {:ok, [message]} -> {:ok, message}
+      {:ok, messages} -> {:error, {:several_messages, file, length(messages)}}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   defp read_messages(file, environment) do
     with {:ok, text} <- read_text(file, environment) do
       with {:error, :not_hl7} <- MessageReader.read(text), do: {:error, {:not_hl7, file}}
@@ -127,6 +161,14 @@ defmodule Pipehat.CLI do
 
   defp describe({:invalid_path, text}) do
     [text, " is not the path of a field. Write a path as PID-3, PID-3.1, or PID-3[2].1."]
+  end
+
+  defp describe({:not_a_whole_field, text}) do
+    [text, " is not the path of a whole field, such as PID-3."]
+  end
+
+  defp describe({:several_messages, file, count}) do
+    [file, " holds ", Integer.to_string(count), " messages, and diff takes one from each file."]
   end
 
   defp describe({:not_defined, path, version}) do

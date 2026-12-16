@@ -26,16 +26,37 @@ defmodule Pipehat.Shared.ElementText do
   def write(text, _level, _separators) when is_binary(text), do: text
 
   def write(components, :repetition, separators) do
-    join(components, separators.component, &write(&1, :component, separators))
+    join(components, 1, separators.component, &write(&1, :component, separators))
   end
 
   def write(subcomponents, :component, separators) do
-    join(subcomponents, separators.subcomponent, &write(&1, :component, separators))
+    join(subcomponents, 1, separators.subcomponent, &write(&1, :component, separators))
   end
 
-  defp join(elements, delimiter, write) do
+  @doc "Writes a segment, without the character that ends it."
+  @spec write_segment(map(), Separators.t()) :: String.t()
+  def write_segment(%{0 => "MSH"} = segment, separators) do
+    # MSH-1 is the delimiter itself, which the join writes
+    {_field_separator, fields} = Map.pop(segment, 1)
+
+    "MSH" <>
+      separators.field <>
+      join(fields, 2, separators.field, &write_field(&1, separators))
+  end
+
+  def write_segment(segment, separators) do
+    join(segment, 0, separators.field, &write_field(&1, separators))
+  end
+
+  defp write_field(repetitions, separators) when is_map(repetitions) do
+    join(repetitions, 1, separators.field_repeat, &write(&1, :repetition, separators))
+  end
+
+  defp write_field(value, separators), do: write(value, :repetition, separators)
+
+  defp join(elements, first_position, delimiter, write) do
     last_position = elements |> Map.keys() |> Enum.max()
 
-    Enum.map_join(1..last_position, delimiter, &write.(elements[&1]))
+    Enum.map_join(first_position..last_position, delimiter, &write.(elements[&1]))
   end
 end
