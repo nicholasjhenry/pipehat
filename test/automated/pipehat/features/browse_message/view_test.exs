@@ -66,7 +66,9 @@ defmodule Pipehat.Features.BrowseMessage.ViewTest do
 
   for {keys, expected_path} <- [
         {["ArrowDown"], "EVN-1"},
-        {["ArrowDown", "ArrowDown", "ArrowUp"], "EVN-1"}
+        {["ArrowDown", "ArrowDown", "ArrowUp"], "EVN-1"},
+        {["ArrowRight"], "MSH-2"},
+        {["ArrowRight", "ArrowRight", "ArrowLeft"], "MSH-2"}
       ] do
     describe "pressing #{Enum.join(keys, ", ")}" do
       setup do

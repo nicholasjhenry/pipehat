@@ -42,6 +42,14 @@ defmodule Pipehat.Features.BrowseMessage.Browser do
     %{browser | cursor: entry_path(segment)}
   end
 
+  @doc "Moves the cursor to the field beside the current one, also into another segment."
+  @spec move_to_field(t(), direction()) :: t()
+  def move_to_field(browser, direction) do
+    cursor = browser |> stops() |> neighbour(&(&1.path == browser.cursor.path), direction)
+
+    %{browser | cursor: cursor}
+  end
+
   @doc "The segment that the cursor is in."
   @spec current_segment(t()) :: LabelledSegment.t()
   def current_segment(browser) do
@@ -52,6 +60,14 @@ defmodule Pipehat.Features.BrowseMessage.Browser do
   @spec current_field(t()) :: LabelledField.t() | nil
   def current_field(browser) do
     Enum.find(current_segment(browser).fields, &(&1.path == browser.cursor))
+  end
+
+  # Each path that the cursor can be on
+  defp stops(browser) do
+    Enum.flat_map(browser.view.segments, fn
+      %LabelledSegment{fields: []} = segment -> [segment.path]
+      %LabelledSegment{fields: fields} -> Enum.map(fields, & &1.path)
+    end)
   end
 
   # The path of the first field, or of the segment itself

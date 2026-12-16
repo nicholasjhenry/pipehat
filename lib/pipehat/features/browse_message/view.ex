@@ -72,5 +72,7 @@ defmodule Pipehat.Features.BrowseMessage.View do
 
   defp press(browser, "ArrowDown"), do: Browser.move_to_segment(browser, :next)
   defp press(browser, "ArrowUp"), do: Browser.move_to_segment(browser, :previous)
+  defp press(browser, "ArrowRight"), do: Browser.move_to_field(browser, :next)
+  defp press(browser, "ArrowLeft"), do: Browser.move_to_field(browser, :previous)
   defp press(browser, _key), do: browser
 end
