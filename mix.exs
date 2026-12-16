@@ -44,6 +44,7 @@ defmodule Pipehat.MixProject do
   defp deps do
     [
       {:breeze, "~> 0.6.0"},
+      {:elixir_hl7, "~> 0.12.1"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.40", only: [:dev], runtime: false},
