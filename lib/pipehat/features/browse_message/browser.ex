@@ -120,10 +120,14 @@ defmodule Pipehat.Features.BrowseMessage.Browser do
     term = String.downcase(browser.last_term)
 
     case Enum.find(following ++ before ++ [current], &matches?(&1, term)) do
-      nil -> %{browser | notice: "no match for #{browser.last_term}"}
+      nil -> notify(browser, "no match for #{browser.last_term}")
       {path, _element} -> %{browser | cursor: path}
     end
   end
+
+  @doc "Reports something to the user, until the next key."
+  @spec notify(t(), notice :: String.t()) :: t()
+  def notify(browser, notice), do: %{browser | notice: notice}
 
   @doc "Takes the notice away."
   @spec clear_notice(t()) :: t()

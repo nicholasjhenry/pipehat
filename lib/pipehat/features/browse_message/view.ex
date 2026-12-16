@@ -45,7 +45,13 @@ defmodule Pipehat.Features.BrowseMessage.View do
   end
 
   @impl true
-  def mount(options, term), do: {:ok, assign(term, browser: Keyword.fetch!(options, :browser))}
+  def mount(options, term) do
+    {:ok,
+     assign(term,
+       browser: Keyword.fetch!(options, :browser),
+       copy: Keyword.get(options, :copy, &copy/1)
+     )}
+  end
 
   @impl true
   def render(assigns) do
@@ -72,12 +78,22 @@ defmodule Pipehat.Features.BrowseMessage.View do
       # A letter with the control key is no text. Some terminals send Backspace with it.
       {_state, key} when control? and key != "Backspace" -> {:noreply, term}
       {:browsing, "q"} -> {:stop, term}
+      {:browsing, "y"} -> {:noreply, assign(term, browser: copy_path(browser, term.assigns.copy))}
       {:browsing, key} -> {:noreply, assign(term, browser: press(browser, key))}
       {_searching, key} -> {:noreply, assign(term, browser: press_in_search(browser, key))}
     end
   end
 
   def handle_event(_event, _payload, term), do: {:noreply, term}
+
+  defp copy_path(browser, copy) do
+    copy.(browser.cursor.path)
+
+    Browser.notify(browser, "sent #{browser.cursor.path} to the clipboard")
+  end
+
+  # The escape sequence OSC 52 asks the terminal to fill the clipboard
+  defp copy(text), do: IO.write("\e]52;c;#{Base.encode64(text)}\e\\")
 
   defp press(browser, "ArrowDown"), do: Browser.move_to_segment(browser, :next)
   defp press(browser, "ArrowUp"), do: Browser.move_to_segment(browser, :previous)

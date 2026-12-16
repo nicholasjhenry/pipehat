@@ -17,7 +17,7 @@ code-inspection: pending
 - **R2** — The browser SHALL display the type of the message, the segments, the path, the name, the data type, and the value of the field under the cursor, and the raw line of its segment.
 - **R3** — WHERE the file holds several messages, the browser SHALL state how many there are, and that it shows the first.
 - **R4** — WHERE the user gives `--all` too, the browser SHALL hold the empty fields, and otherwise it SHALL leave them out.
-- **R5** — WHEN the user presses `q`, the browser SHALL close, and the terminal SHALL be as it was before.
+- **R5** — WHEN the user presses `q` or Ctrl+C, the browser SHALL close, and the terminal SHALL be as it was before.
 - **R6** — IF the input or the output is not a terminal, or the file is `-`, THEN pipehat SHALL report it, and exit with status 2.
 
 ## Design

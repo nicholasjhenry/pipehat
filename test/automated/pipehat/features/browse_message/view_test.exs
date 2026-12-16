@@ -127,4 +127,36 @@ defmodule Pipehat.Features.BrowseMessage.ViewTest do
       end
     end
   end
+
+  describe "pressing y" do
+    setup do
+      test_process = self()
+
+      control_options = [
+        browser: %{Controls.Browser.example() | cursor: HL7.Path.new("PID-3[2]")},
+        copy: &send(test_process, {:copied, &1})
+      ]
+
+      session = Breeze.Test.start!(View, size: {80, 20}, start_opts: control_options)
+      on_exit(fn -> Breeze.Test.stop(session) end)
+
+      Breeze.Test.input(session, "y")
+
+      assert_received {:copied, text}
+
+      %{text: text, lines: session |> Breeze.Test.render_text!() |> String.split("\n")}
+    end
+
+    test "copies the path of the cursor", %{text: text} do
+      expected_text = "PID-3[2]"
+
+      assert text == expected_text
+    end
+
+    test "reports it", %{lines: lines} do
+      expected_line = "PID-3[2]   sent PID-3[2] to the clipboard"
+
+      assert lines |> List.last() |> String.trim_trailing() == expected_line
+    end
+  end
 end

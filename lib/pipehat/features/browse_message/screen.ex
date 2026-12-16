@@ -116,7 +116,7 @@ defmodule Pipehat.Features.BrowseMessage.Screen do
   end
 
   defp keys(%Browser{notice: nil} = browser) do
-    "#{browser.cursor.path}   ←→ field   ↑↓ segment   / search   n next   q quit"
+    "#{browser.cursor.path}   ←→ field   ↑↓ segment   / search   n next   y copy path   q quit"
   end
 
   defp keys(browser), do: TerminalText.printable("#{browser.cursor.path}   #{browser.notice}")
