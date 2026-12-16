@@ -77,7 +77,7 @@ defmodule Pipehat.Shared.Conformance do
   defp check_code(element, definition, dictionary) do
     code = ElementText.first_part(element)
 
-    with true <- code not in [nil, "", @hl7_null],
+    with true <- code not in [nil, @hl7_null],
          true <- hl7_coding_system?(element, definition.data_type_code),
          {:ok, table} <- CodedField.fetch_table(element, definition, dictionary),
          true <- table.number not in @unchecked_tables do
