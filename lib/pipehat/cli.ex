@@ -20,12 +20,13 @@ defmodule Pipehat.CLI do
 
   @usage """
   Usage:
-    pipehat [--mask] FILE
+    pipehat [--all] [--mask] FILE
     pipehat get PATH FILE
     pipehat diff FILE FILE [--ignore PATH]...
     pipehat explain PATH [FILE | --hl7-version VERSION]
 
   A path is written as PID-3[2].1, and FILE can be - for the standard input.
+  --all displays the empty fields too.
   --mask replaces the names, identifiers, dates, addresses, and phone numbers of the
   patient, next of kin, guarantor, and insured person. It takes its key from the
   variable PIPEHAT_MASK_KEY, which needs 16 characters or more.
@@ -126,11 +127,11 @@ defmodule Pipehat.CLI do
   end
 
   defp run_command(arguments, environment) do
-    with {:ok, options, positional} <- parse(arguments, mask: :boolean),
+    with {:ok, options, positional} <- parse(arguments, all: :boolean, mask: :boolean),
          {:ok, file} <- file(positional),
          {:ok, mask} <- mask(options, environment) do
       if environment.terminal? or options != [],
-        do: print_messages(file, mask, environment),
+        do: print_messages(file, mask, options, environment),
         else: print_raw_text(file, environment)
     else
       {:error, reason} -> failure(reason)
@@ -145,30 +146,32 @@ defmodule Pipehat.CLI do
     end
   end
 
-  defp print_messages(file, {mask, mask_notice}, environment) do
+  defp print_messages(file, {mask, mask_notice}, options, environment) do
     case read_messages(file, environment) do
       {:ok, messages, notice} ->
         messages = Enum.map(messages, mask)
 
-        %Result{output: write_messages(messages, environment), error: [notice, mask_notice]}
+        %Result{
+          output: write_messages(messages, options, environment),
+          error: [notice, mask_notice]
+        }
 
       {:error, reason} ->
         failure(reason)
     end
   end
 
-  defp write_messages(messages, %Environment{terminal?: false}) do
-    Enum.map(messages, &to_string/1)
-  end
+  defp write_messages(messages, options, environment) do
+    all_fields? = Keyword.get(options, :all, false)
 
-  defp write_messages(messages, _environment) do
-    messages
-    |> Enum.map(
-      &(&1
-        |> LabelledView.build(Dictionary.select(&1))
-        |> ViewMessage.Renderer.render())
-    )
-    |> Enum.intersperse("\n")
+    if environment.terminal? or all_fields? do
+      messages
+      |> Enum.map(&LabelledView.build(&1, Dictionary.select(&1)))
+      |> Enum.map(&ViewMessage.Renderer.render(&1, all_fields?))
+      |> Enum.intersperse("\n")
+    else
+      Enum.map(messages, &to_string/1)
+    end
   end
 
   # What --mask does to a message, and what it reports

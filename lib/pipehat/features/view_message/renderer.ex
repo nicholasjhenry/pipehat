@@ -7,9 +7,12 @@ defmodule Pipehat.Features.ViewMessage.Renderer do
 
   @position_width 6
 
-  @spec render(LabelledView.t()) :: iodata()
-  def render(view) do
-    segments = Enum.map(view.segments, &hide_empty_fields/1)
+  @doc "Writes a view. The empty fields are left out, unless all fields are asked for."
+  @spec render(LabelledView.t(), all_fields? :: boolean()) :: iodata()
+  def render(view, all_fields?) do
+    segments =
+      if all_fields?, do: view.segments, else: Enum.map(view.segments, &hide_empty_fields/1)
+
     name_width = name_width(segments)
 
     [header(view), "\n", Enum.map(segments, &segment(&1, name_width))]
